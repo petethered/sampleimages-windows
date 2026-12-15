@@ -71,3 +71,33 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 - Until the certificate builds reputation: "If Windows says it protected your PC, choose More info, then Run anyway. The installer is signed by MEEZER LLC."
 
 **Status (2026-12-15): live.** `web/bin/publish-windows.sh 1.0.0 --first` published 1.0.0 (commit 54edf54 has the script, the cache rules and the download page): installers and packages in `https://capture.sampleimages.com/download/windows/`, the Velopack feed there (no-cache), and `https://capture.sampleimages.com/download/latest-windows.json`. The download page offers the visitor's installer (arm64 for Windows on ARM, otherwise x64, both listed). Next releases: hand off `windows-v<version>` as before; the Mac session runs `web/bin/publish-windows.sh <version>`.
+
+## 4. The rebrand: Capture is now SampleImages, at sampleimages.com (release 1.0.1)
+
+**Why:** the service moved to the root domain and took its name. Since 2026-12-15 the web app is `https://sampleimages.com`; `capture.sampleimages.com` 301s there, except `/i/` (pasted image links), `/download/` (installers and the update feeds) and `/api/`, which it keeps serving forever. The AI-image catalog that lived at sampleimages.com is at `catalog.sampleimages.com`. The Mac app shipped this as 1.0.4 (commit 1ebd0e7). Spec: `docs/specs/2026-12-15-rebrand-sampleimages-design.md`.
+
+**Nothing breaks for an installed 1.0.0:** its feed `https://capture.sampleimages.com/download/windows/` still answers, its image links still load, and the API is unchanged (`https://api.sampleimages.com`). So this is a normal release, not a migration.
+
+**Change** (a test first for each, as usual):
+
+| What | Where | From → to |
+|---|---|---|
+| Product name people read: flyout title, tray tooltip, HUD and window titles, Settings ("You're on …", "Open … at login"), message boxes, the share target's `DisplayName` and `Description` | `UI/*.xaml`, `TrayIcon.cs`, `App.xaml.cs`, `packaging/share/AppxManifest.xml` | Capture → **SampleImages** |
+| Start-menu shortcut and installer title | `release.ps1` `--packTitle` | `Capture` → `SampleImages` |
+| Installer names | `release-lib.ps1` `Get-SetupName` | `Capture-<v>-<arch>-Setup.exe` → `SampleImages-<v>-<arch>-Setup.exe` |
+| Update feed | `VelopackUpdates.FeedUrl`, `release.ps1` `$site` | `https://capture.sampleimages.com/download/windows/` → `https://sampleimages.com/download/windows/` (same folder; `latest-windows.json` URLs follow) |
+| Web base ("Open web app") | `AppSettings.WebBase` | `https://capture.sampleimages.com` → `https://sampleimages.com` |
+| User-Agent for fetched images | `RemoteImageFetcher.cs` | `Capture/1.0 (+https://capture.sampleimages.com)` → `SampleImages/1.0 (+https://sampleimages.com)` |
+| HUD messages | wherever "…in Capture" is said | "Link ready in SampleImages", etc., as the Mac now says |
+
+**Keep, on purpose** (identity and storage, not names people read):
+- the Velopack package ID `com.meezer.capturesampleimages` and the channels `win-x64` / `win-arm64` — changing either makes 1.0.0 stop seeing updates;
+- `--mainExe Capture.exe` and the assembly/project names `Capture.*` — Velopack's install folder and running-app checks follow them;
+- the `%LocalAppData%\Capture` data folder, the Run-key value name `Capture` (`LoginItem.ValueName`), `app.manifest`'s `applicationId`, the share package's `Application Id`;
+- Settings labels that name the action ("Capture", "Capture shortcut") — the Mac kept those too.
+
+**Check on the PC before handing over:** after updating an installed 1.0.0 to 1.0.1, the Start-menu shortcut reads SampleImages (remove the old "Capture" one if Velopack leaves it), sign-in is kept, and "Open at login" still works. Note in the hand-off what Velopack did with the old shortcut.
+
+**Hand-off:** as before, the GitHub release `windows-v1.0.1`; the Mac session runs `web/bin/publish-windows.sh 1.0.1`, which takes either installer prefix (`--dry-run` checks a release without uploading; `web/bin/test-publish-windows.sh` covers both prefixes).
+
+**Status (2026-12-15): waiting on the Windows agent.** Server side is live (both feed addresses answer; `publish-windows.sh` accepts the new names).
