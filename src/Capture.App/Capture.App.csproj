@@ -9,6 +9,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Rendered from UI/AppIconArt.cs by AppIconArtTests (CAPTURE_WRITE_ICON=1). -->
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <!-- Program.Main runs Velopack's hooks before WPF starts. -->
+    <StartupObject>Capture.App.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Capture.Core\Capture.Core.csproj" />
@@ -19,6 +21,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="H.NotifyIcon.Wpf" />
+    <PackageReference Include="Velopack" />
     <!-- WPF drops System.IO from implicit usings (Path clashes with Shapes.Path). -->
     <Using Include="System.IO" />
   </ItemGroup>

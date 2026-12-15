@@ -7,6 +7,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <Company>MEEZER LLC</Company>
     <Product>Capture</Product>
-    <Version>0.1.0</Version>
+    <!-- One version for the app and its installer: bump windows/VERSION for each release. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
   </PropertyGroup>
 </Project>
