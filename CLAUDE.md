@@ -97,7 +97,7 @@ These carry over from the rest of the repo, and they are not optional.
 - **No server access from Windows.** The API, the web app and the server are changed from Pete's Mac session, which has the SSH key and the server-side test setup. Two API changes are known to be needed:
   - `GET /api/realtime/token?client=windows` (the token endpoint accepts only `web|mac` today);
   - a device `platform` field (decision 7). Until then, the server stores a blank or over-long device name (over 100 bytes) as "Mac", so always send a name such as "Windows · <machine name>", cut to 100 bytes.
-  Write them up for Pete and don't edit `api/` yourself.
+  Both are written up in `docs/API-CHANGES.md` for the Mac session. Don't edit `api/` yourself.
 - **Don't touch** the shared nginx config, the Bunny CDN zone or the sampleimages.com catalog site.
 - **Process:**
   - Pete reviews each plan before it's built.
