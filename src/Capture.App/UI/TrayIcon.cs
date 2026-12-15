@@ -10,8 +10,8 @@ using CommunityToolkit.Mvvm.Input;
 namespace Capture.App.UI;
 
 /// <summary>
-/// The tray icon: a Segoe Fluent glyph for the app's state (BEHAVIOR.md §15), white or black to
-/// suit the taskbar. Left click opens the flyout; right click gives Open, Settings…, Quit.
+/// The tray icon: the app icon, with a badge for the app's state (BEHAVIOR.md §15).
+/// Left click opens the flyout; right click gives Open, Settings…, Quit.
 /// </summary>
 public sealed class TrayIcon : IDisposable
 {
@@ -35,7 +35,6 @@ public sealed class TrayIcon : IDisposable
         Refresh();
         icon.ForceCreate(enablesEfficiencyMode: false);
         model.PropertyChanged += OnModelChanged;
-        Theme.Changed += Refresh;
     }
 
     /// <summary>Glyphs from Segoe Fluent Icons.</summary>
@@ -55,24 +54,28 @@ public sealed class TrayIcon : IDisposable
         Fonts.SystemFontFamilies.Any(f => f.Source == "Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
 
     /// <summary>
-    /// The icon image: the state's glyph, black on a light taskbar, white on a dark one. Drawn with
-    /// WPF (H.NotifyIcon's generated icons came out blank), 32 px, which Windows scales per DPI.
+    /// The icon image: the app icon (AppIconArt), faded while paused, with a small dark badge carrying the
+    /// state's glyph in the bottom-right corner unless idle. Drawn with WPF (H.NotifyIcon's generated
+    /// icons came out blank), 32 px, which Windows scales per DPI. The badge has a white ring so it reads on
+    /// both light and dark taskbars.
     /// </summary>
-    public static System.Drawing.Icon IconFor(TrayState state, bool lightTaskbar)
+    public static System.Drawing.Icon IconFor(TrayState state)
     {
         const int size = 32;
-        var text = new FormattedText(Glyph(state), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            new Typeface(GlyphFont()), 26, lightTaskbar ? Brushes.Black : Brushes.White, 1.0);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
-            dc.DrawText(text, new Point((size - text.Width) / 2, (size - text.Height) / 2));
-        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var png = new MemoryStream();
-        encoder.Save(png);
-        png.Position = 0;
+        {
+            AppIconArt.Draw(dc, size, state == TrayState.Paused ? 0.45 : 1);
+            if (state != TrayState.Idle)
+            {
+                var centre = new Point(24.5, 24.5);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x1F, 0x1F, 0x1F)), new Pen(Brushes.White, 1.5), centre, 7, 7);
+                var text = new FormattedText(Glyph(state), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface(GlyphFont()), 9, Brushes.White, 1.0);
+                dc.DrawText(text, new Point(centre.X - text.Width / 2, centre.Y - text.Height / 2));
+            }
+        }
+        using var png = new MemoryStream(AppIconArt.Png(visual, size));
         using var gdi = new System.Drawing.Bitmap(png);
         var handle = gdi.GetHicon();
         try { return (System.Drawing.Icon)System.Drawing.Icon.FromHandle(handle).Clone(); }
@@ -99,7 +102,7 @@ public sealed class TrayIcon : IDisposable
     {
         var state = model.TrayState;
         var old = icon.Icon;
-        icon.Icon = IconFor(state, Theme.TaskbarLight);
+        icon.Icon = IconFor(state);
         old?.Dispose();
         icon.ToolTipText = Tooltip(state);
     }
@@ -107,7 +110,6 @@ public sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         model.PropertyChanged -= OnModelChanged;
-        Theme.Changed -= Refresh;
         icon.Dispose();
     }
 }

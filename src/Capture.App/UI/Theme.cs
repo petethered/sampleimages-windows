@@ -12,11 +12,6 @@ public static class Theme
     /// <summary>Apps in light mode (AppsUseLightTheme).</summary>
     public static bool AppsLight => ReadFlag("AppsUseLightTheme");
 
-    /// <summary>The taskbar in light mode (SystemUsesLightTheme): the tray glyph's colour follows this.</summary>
-    public static bool TaskbarLight => ReadFlag("SystemUsesLightTheme");
-
-    public static event Action? Changed;
-
     public static void Apply(Application app)
     {
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Capture;component/UI/Tokens.xaml") });
@@ -24,7 +19,7 @@ public static class Theme
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
             if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.VisualStyle or UserPreferenceCategory.Color)
-                app.Dispatcher.BeginInvoke(() => { Swap(app); Changed?.Invoke(); });
+                app.Dispatcher.BeginInvoke(() => Swap(app));
         };
     }
 

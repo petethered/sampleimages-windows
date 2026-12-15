@@ -62,4 +62,4 @@ The flyout opens above the tray icon, positioned by the work area (the taskbar c
 
 ## Icons
 
-Use Segoe Fluent Icons (`Segoe Fluent Icons` font, with `Segoe MDL2 Assets` as the fallback on Windows 10). No emoji as icons. The tray icon is a simple monochrome camera glyph, with light and dark versions and a busy variant while uploading.
+Use Segoe Fluent Icons (`Segoe Fluent Icons` font, with `Segoe MDL2 Assets` as the fallback on Windows 10). No emoji as icons. The app icon is the Mac's ("Viewfinder link", `mac/Resources/art/AppIcon.svg`), drawn by `UI/AppIconArt.cs` and rendered to `Assets/AppIcon.ico` for the exe, taskbar and windows (regenerate with `CAPTURE_WRITE_ICON=1`, see `AppIconArtTests`). The tray icon is the same art; while uploading, needing attention or paused it wears a small dark badge with that state's glyph, and paused also fades the art.

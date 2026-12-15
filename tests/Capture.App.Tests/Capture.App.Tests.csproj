@@ -26,4 +26,7 @@
     <Compile Include="..\Capture.Core.Tests\Fakes.cs" Link="Shared\Fakes.cs" />
     <Compile Include="..\Capture.Core.Tests\Fixtures.cs" Link="Shared\Fixtures.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\Capture.App\Assets\AppIcon.ico" Link="AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
