@@ -52,7 +52,8 @@ public sealed partial class AppModel : ObservableObject
     /// <param name="realtime">Live updates from other devices; none when null.</param>
     public AppModel(AppSettings settings, ITokenStore tokens, ICaptureApi api, LocalStore store, UploadQueue queue, CaptureEngine engine,
         IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null, RealtimeClient? realtime = null,
-        IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, TimeProvider? time = null, IRemoteImageFetcher? fetcher = null)
+        IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, TimeProvider? time = null, IRemoteImageFetcher? fetcher = null,
+        Capture.Core.Updates.IUpdateSource? updates = null)
     {
         this.fetcher = fetcher ?? new RemoteImageFetcher();
         this.realtime = realtime;
@@ -70,7 +71,11 @@ public sealed partial class AppModel : ObservableObject
         clipboard.Paused = settings.Paused;
         TrayState = ComputeTrayState(Paused, SignedIn, store.Records);
         engine.RecordsChanged += () => this.post(() => TrayState = ComputeTrayState(Paused, SignedIn, store.Records));
+        Updates = new UpdateChecker(updates ?? new NoUpdates(), settings, engine.Announce, this.time, this.post);
     }
+
+    /// <summary>Daily update checks and Install… (Settings → General, the flyout notice).</summary>
+    public UpdateChecker Updates { get; }
 
     public CaptureEngine Engine => engine;
     public AppSettings Settings => settings;
@@ -114,6 +119,7 @@ public sealed partial class AppModel : ObservableObject
         folder.FileAppeared += OnFileAppeared;
         folder.Apply(settings.FolderWatch);
         ResumeHotkey();
+        Updates.Start();
         // Off the UI thread: uploads read files and save the store, and quitting must not wait on the UI.
         var token = running.Token;
         loop = Task.Run(() => queue.RunAsync(async r =>
@@ -135,6 +141,7 @@ public sealed partial class AppModel : ObservableObject
         folder.FileAppeared -= OnFileAppeared;
         hotkey?.Unregister();
         snipExpiry?.Dispose();
+        Updates.Stop();
         // Cancel both loops before waiting on either: quitting has only a couple of seconds.
         var realtimeStopped = StopRealtimeAsync();
         await running.CancelAsync().ConfigureAwait(false);

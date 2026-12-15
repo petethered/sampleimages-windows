@@ -95,7 +95,7 @@ public partial class App : Application
         var realtime = new RealtimeClient(api, new HttpSseTransport(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }), TimeProvider.System);
         hotkey = new GlobalHotkey(hidden);
         var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post, realtime,
-            hotkey, new SnipLauncher(), TimeProvider.System);
+            hotkey, new SnipLauncher(), TimeProvider.System, updates: new VelopackUpdates());
         listener.Listen(hidden);
         SystemEvents.PowerModeChanged += (_, args) =>
         {

@@ -26,6 +26,7 @@ public sealed partial class FlyoutViewModel : ObservableObject
         this.openSettings = openSettings; this.quit = quit; this.openUrl = openUrl;
         model.PropertyChanged += OnModelChanged;
         model.Engine.RecordsChanged += () => model.Post(Refresh);
+        model.Updates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(UpdateChecker.AvailableVersion)) Refresh(); };
         Refresh();
     }
 
@@ -70,6 +71,8 @@ public sealed partial class FlyoutViewModel : ObservableObject
         });
         var held = model.Engine.Records.Select(r => r.Status).OfType<CaptureStatus.Held>().FirstOrDefault();
         if (held is not null) return new Notice($"{held.Message}. The link in your inbox finishes it.");
+        if (model.Updates.AvailableVersion is { } version)
+            return new Notice($"Capture {version} is available.", "Install…", () => _ = model.Updates.InstallAsync());
         return null;
     }
 

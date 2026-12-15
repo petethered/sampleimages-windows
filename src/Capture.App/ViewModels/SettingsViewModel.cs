@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Capture.Core.Api;
@@ -297,7 +296,25 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string DataFolder { get; }
     public string DataFolderDisplay => Abbreviate(DataFolder);
 
-    public string Version => Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "";
+    // --- Updates (General) -------------------------------------------------------------------
+
+    public const string NotInstalledNote = "Updates work in the installed app.";
+
+    public bool CheckUpdates
+    {
+        get => model.Updates.AutomaticallyChecks;
+        set { model.Updates.AutomaticallyChecks = value; OnPropertyChanged(); }
+    }
+
+    /// <summary>A development build has nothing to update, so its checkbox and button are off.</summary>
+    public bool CanCheckForUpdates => model.Updates.Installed;
+
+    public string UpdateHint => model.Updates.Installed
+        ? $"You're on Capture {model.Updates.CurrentVersion}."
+        : $"You're on Capture {model.Updates.CurrentVersion}. {NotInstalledNote}";
+
+    [RelayCommand]
+    Task CheckNow() => model.Updates.CheckNowAsync();
 
     [RelayCommand]
     void ShowInExplorer() => openFolder(DataFolder);

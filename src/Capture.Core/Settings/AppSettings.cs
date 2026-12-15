@@ -37,6 +37,8 @@ public sealed class AppSettings
     bool firstRunDone;
     bool browserAddresses = true;
     string? deviceName;
+    bool checkUpdates = true;
+    DateTimeOffset? lastUpdateCheck;
 
     AppSettings(string path) => this.path = path;
 
@@ -57,6 +59,10 @@ public sealed class AppSettings
     public bool BrowserAddresses { get => browserAddresses; set { browserAddresses = value; Save(); } }
     /// <summary>The name last used to sign in on this PC (Windows only); null until then.</summary>
     public string? DeviceName { get => deviceName; set { deviceName = value; Save(); } }
+    /// <summary>Check for updates once a day (Settings → General).</summary>
+    public bool CheckUpdates { get => checkUpdates; set { checkUpdates = value; Save(); } }
+    /// <summary>When updates were last checked (Windows only; unix seconds in the file).</summary>
+    public DateTimeOffset? LastUpdateCheck { get => lastUpdateCheck; set { lastUpdateCheck = value; Save(); } }
 
     public static AppSettings Load(string path)
     {
@@ -74,6 +80,8 @@ public sealed class AppSettings
         s.firstRunDone = Read<bool?>(json, "firstRunDone") ?? false;
         s.browserAddresses = Read<bool?>(json, "browserAddresses") ?? true;
         s.deviceName = Read<string>(json, "deviceName");
+        s.checkUpdates = Read<bool?>(json, "checkUpdates") ?? true;
+        s.lastUpdateCheck = Read<long?>(json, "lastUpdateCheck") is { } seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
         s.hotkey = json["hotkey"] switch
         {
             null => KeyCombo.Default,
@@ -95,8 +103,10 @@ public sealed class AppSettings
             ["settingsTab"] = Camel(tab),
             ["firstRunDone"] = firstRunDone,
             ["browserAddresses"] = browserAddresses,
+            ["checkUpdates"] = checkUpdates,
         };
         if (deviceName is not null) json["deviceName"] = deviceName;
+        if (lastUpdateCheck is { } last) json["lastUpdateCheck"] = last.ToUnixTimeSeconds();
         if (ApiBase != DefaultApiBase) json["apiBase"] = ApiBase.ToString();
         try
         {

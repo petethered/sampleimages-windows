@@ -28,6 +28,10 @@ public static class HudMessages
     /// <summary>Not a Mac string: Windows clipboard writes can fail while another app holds it.</summary>
     public const string CopyFailed = "Couldn't copy: another app is using the clipboard. Try again.";
     public const string SignedOut = "Signed out. Sign in again to upload.";
+    /// <summary>Not a Mac string (Sparkle shows its own window): "Check now…" found nothing newer.</summary>
+    public const string UpToDate = "Capture is up to date.";
+    public const string UpdateCheckFailed = "Couldn't check for updates. Try again later.";
+    public const string UpdateInstallFailed = "Couldn't install the update. Try again later.";
 
     public static string LinksCopied(int n) => n == 1 ? LinkCopied : $"✓ {n} links copied";
 }

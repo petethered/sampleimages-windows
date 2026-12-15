@@ -65,7 +65,7 @@ public sealed class AppHarness : IDisposable
     }
 
     public static async Task<AppHarness> CreateAsync(FakeApi? api = null, string? token = null, ISseTransport? transport = null,
-        FakeHotkey? hotkey = null, FakeSnipLauncher? snips = null, IContextReader? context = null)
+        FakeHotkey? hotkey = null, FakeSnipLauncher? snips = null, IContextReader? context = null, Capture.Core.Updates.IUpdateSource? updates = null)
     {
         var h = new AppHarness(api ?? new FakeApi(), token);
         h.Store = await LocalStore.OpenAsync(Path.Combine(h.Root, "store"));
@@ -76,7 +76,7 @@ public sealed class AppHarness : IDisposable
         // Backoff waits forever (until cancelled), so a test sees one connection at a time.
         var realtime = transport is null ? null : new RealtimeClient(h.Api, transport, h.Time, (_, ct) => Task.Delay(Timeout.Infinite, ct));
         h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, context ?? new FixedContext(null), realtime: realtime,
-            hotkey: hotkey, snips: snips, time: h.Time);
+            hotkey: hotkey, snips: snips, time: h.Time, updates: updates);
         return h;
     }
 

@@ -103,3 +103,22 @@ public sealed class AppSettingsTests : IDisposable
         Assert.False(AppSettings.Load(path).BrowserAddresses);
     }
 }
+
+public class AppSettingsUpdateTests
+{
+    [Fact]
+    public void UpdateSettingsDefaultAndRoundTrip()
+    {
+        var dir = Fixtures.TempDir();
+        var path = Path.Combine(dir, "settings.json");
+        var s = Capture.Core.Settings.AppSettings.Load(path);
+        Assert.True(s.CheckUpdates);
+        Assert.Null(s.LastUpdateCheck);
+        s.CheckUpdates = false;
+        s.LastUpdateCheck = DateTimeOffset.FromUnixTimeSeconds(1_797_000_000);
+        var again = Capture.Core.Settings.AppSettings.Load(path);
+        Assert.False(again.CheckUpdates);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_797_000_000), again.LastUpdateCheck);
+        Directory.Delete(dir, true);
+    }
+}
