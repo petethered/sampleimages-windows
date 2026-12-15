@@ -262,4 +262,22 @@ public class SettingsViewModelTests
         await vm.NamesLoaded;
         Assert.Equal("Named KeePass", vm.ExcludedApps.Single(a => a.Process == "KeePass").Name);
     }
+
+    [Fact]
+    public async Task LiveUpdatesShownWhileConnected()
+    {
+        var (h, vm, _, _) = await Create(token: "dev", api: new FakeApi { Me = () => new Account("a@b.c", true) });
+        using var _h = h;
+        h.Model.Account = new Account("a@b.c", true);
+        Assert.Equal("Verified", vm.AccountStatus);
+        Assert.Equal(SettingsViewModel.LiveOffHint, vm.LiveHint);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        h.Model.Live = true;
+        Assert.Equal("Verified · live updates on", vm.AccountStatus);
+        Assert.Equal("On: captures from your other devices appear in the tray as they're made.", vm.LiveHint);
+        Assert.Contains(nameof(SettingsViewModel.AccountStatus), changed);
+        Assert.Contains(nameof(SettingsViewModel.LiveHint), changed);
+        Assert.Equal("Off: they'll appear when Capture next connects.", SettingsViewModel.LiveOffHint);
+    }
 }

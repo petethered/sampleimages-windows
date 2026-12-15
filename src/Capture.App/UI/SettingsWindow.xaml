@@ -146,6 +146,10 @@
                     <TextBlock Margin="0,4,0,0" Text="{Binding DeviceName}" />
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Live updates" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{Binding LiveHint}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="" />
                     <StackPanel>
                         <Button HorizontalAlignment="Left" Padding="14,4" Content="Sign out" Command="{Binding SignOutCommand}" />

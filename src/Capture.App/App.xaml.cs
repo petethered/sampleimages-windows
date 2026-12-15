@@ -7,6 +7,7 @@ using Capture.App.ViewModels;
 using Capture.Core;
 using Capture.Core.Api;
 using Capture.Core.Image;
+using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
 using Microsoft.Win32;
@@ -90,7 +91,8 @@ public partial class App : Application
         var writer = new ClipboardWriter(clipboard, listener);
         var engine = new CaptureEngine(settings, store, queue, api, new WicImageNormalizer(), new WindowsOcr(), context, writer, TimeProvider.System);
         var folder = new ScreenshotFolder(ScreenshotFolder.LocateScreenshots, TimeProvider.System);
-        var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post);
+        var realtime = new RealtimeClient(api, new HttpSseTransport(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }), TimeProvider.System);
+        var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post, realtime);
         listener.Listen(hidden);
         SystemEvents.PowerModeChanged += (_, args) =>
         {

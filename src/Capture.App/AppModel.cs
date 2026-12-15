@@ -3,6 +3,7 @@ using Capture.Core;
 using Capture.Core.Api;
 using Capture.Core.Auth;
 using Capture.Core.Inputs;
+using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
 
@@ -29,13 +30,19 @@ public sealed partial class AppModel : ObservableObject
     readonly IScreenshotFolder folder;
     readonly IContextReader context;
     readonly Action<Action> post;
+    readonly RealtimeClient? realtime;
+    readonly Lock realtimeGate = new();
     CancellationTokenSource? running;
     Task? loop;
+    CancellationTokenSource? realtimeRun;
+    Task? realtimeLoop;
 
     /// <param name="post">Runs a state change on the UI thread (tests run it inline).</param>
+    /// <param name="realtime">Live updates from other devices; none when null.</param>
     public AppModel(AppSettings settings, ITokenStore tokens, ICaptureApi api, LocalStore store, UploadQueue queue, CaptureEngine engine,
-        IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null)
+        IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null, RealtimeClient? realtime = null)
     {
+        this.realtime = realtime;
         this.settings = settings; this.tokens = tokens; this.api = api; this.store = store; this.queue = queue;
         this.engine = engine; this.clipboard = clipboard; this.folder = folder; this.context = context;
         this.post = post ?? (a => a());
@@ -62,6 +69,8 @@ public sealed partial class AppModel : ObservableObject
     [ObservableProperty] public partial bool SignInBusy { get; set; }
     [ObservableProperty] public partial string? SignInError { get; set; }
     [ObservableProperty] public partial TrayState TrayState { get; set; }
+    /// <summary>Live updates are connected (BEHAVIOR.md §13: shown in Settings while it runs).</summary>
+    [ObservableProperty] public partial bool Live { get; set; }
 
     /// <summary>Stops the clipboard and folder from capturing. The hotkey still works.</summary>
     public bool Paused
@@ -91,12 +100,17 @@ public sealed partial class AppModel : ObservableObject
             await engine.RecordDidChangeAsync(r);
             await AfterRecordChangeAsync(r);
         }, token));
-        if (SignedIn) _ = LoadAccountAsync();
+        if (SignedIn)
+        {
+            _ = LoadAccountAsync();
+            StartRealtime();
+        }
     }
 
     public async Task StopAsync()
     {
         if (running is null) return;
+        await StopRealtimeAsync().ConfigureAwait(false);
         clipboard.ImageCopied -= OnImageCopied;
         folder.FileAppeared -= OnFileAppeared;
         await running.CancelAsync().ConfigureAwait(false);
@@ -137,6 +151,51 @@ public sealed partial class AppModel : ObservableObject
         });
     }
 
+    // --- Live updates (BEHAVIOR.md §13) -------------------------------------------------------
+
+    /// <summary>Connects to the account's channel while signed in; every connect catches up.</summary>
+    void StartRealtime()
+    {
+        if (realtime is null) return;
+        lock (realtimeGate)
+        {
+            if (realtimeRun is not null) return;
+            var cts = realtimeRun = new CancellationTokenSource();
+            realtimeLoop = Task.Run(async () =>
+            {
+                try
+                {
+                    await realtime.RunAsync(e => engine.ApplyAsync(e), async _ =>
+                    {
+                        post(() => Live = true);
+                        await engine.CatchUpAsync();
+                    }, cts.Token);
+                }
+                catch (Exception e) { Log.Error("live updates stopped: {E}", e); }
+                post(() => Live = false);
+                lock (realtimeGate) if (realtimeRun == cts) realtimeRun = null;
+                // Stopped by itself: a 401 for the token. Ask the server before signing out.
+                if (!cts.IsCancellationRequested && tokens.Read() is not null) await LoadAccountAsync();
+            });
+        }
+    }
+
+    async Task StopRealtimeAsync()
+    {
+        CancellationTokenSource? cts;
+        Task? loop;
+        lock (realtimeGate)
+        {
+            cts = realtimeRun;
+            loop = realtimeLoop;
+            realtimeRun = null;
+        }
+        if (cts is null) return;
+        await cts.CancelAsync().ConfigureAwait(false);
+        if (loop is not null) await loop.ConfigureAwait(false);
+        cts.Dispose();
+    }
+
     // --- Account ---------------------------------------------------------------------------
 
     /// <summary>Signs in and stores the device token. False on failure, with <see cref="SignInError"/> set.</summary>
@@ -159,6 +218,7 @@ public sealed partial class AppModel : ObservableObject
             Account = new Account(email, result.EmailVerified);
             queue.ResumeAfterSignIn();
             await LoadAccountAsync();
+            if (running is not null) StartRealtime();
             return true;
         }
         catch (ApiException e)
@@ -175,6 +235,7 @@ public sealed partial class AppModel : ObservableObject
         tokens.Delete();
         Account = null;
         SetSignedIn(false);
+        _ = StopRealtimeAsync();
     }
 
     /// <summary>Reads /me: a 401 signs out; offline keeps what's known ("Signed in (offline)").</summary>

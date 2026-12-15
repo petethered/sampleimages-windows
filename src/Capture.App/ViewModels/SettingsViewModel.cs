@@ -72,7 +72,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string Initial => model.Account?.Email is { Length: > 0 } e ? e[..1].ToUpperInvariant() : "";
     public string AccountEmail => model.Account?.Email is { Length: > 0 } e ? e : "Signed in (offline)";
     public bool Verified => model.Account?.EmailVerified ?? false;
-    public string AccountStatus => Verified ? "Verified" : "Not verified yet: check your inbox";
+    public string AccountStatus => (Verified ? "Verified" : "Not verified yet: check your inbox") + (model.Live ? " · live updates on" : "");
+
+    public const string LiveOnHint = "On: captures from your other devices appear in the tray as they're made.";
+    public const string LiveOffHint = "Off: they'll appear when Capture next connects.";
+    public string LiveHint => model.Live ? LiveOnHint : LiveOffHint;
 
     bool CanSignIn() => !model.SignInBusy && !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrEmpty(Password);
 
@@ -217,6 +221,10 @@ public sealed partial class SettingsViewModel : ObservableObject
                 OnPropertyChanged(nameof(AccountEmail));
                 OnPropertyChanged(nameof(Verified));
                 OnPropertyChanged(nameof(AccountStatus));
+                break;
+            case nameof(AppModel.Live):
+                OnPropertyChanged(nameof(AccountStatus));
+                OnPropertyChanged(nameof(LiveHint));
                 break;
             case nameof(AppModel.Paused):
                 OnPropertyChanged(nameof(CaptureEnabled));

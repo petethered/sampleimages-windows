@@ -3,6 +3,7 @@ using Capture.Core;
 using Capture.Core.Api;
 using Capture.Core.Auth;
 using Capture.Core.Inputs;
+using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
 using Capture.Core.Tests;
@@ -63,7 +64,7 @@ public sealed class AppHarness : IDisposable
         Settings = AppSettings.Load(Path.Combine(Root, "settings.json"));
     }
 
-    public static async Task<AppHarness> CreateAsync(FakeApi? api = null, string? token = null)
+    public static async Task<AppHarness> CreateAsync(FakeApi? api = null, string? token = null, ISseTransport? transport = null)
     {
         var h = new AppHarness(api ?? new FakeApi(), token);
         h.Store = await LocalStore.OpenAsync(Path.Combine(h.Root, "store"));
@@ -71,7 +72,9 @@ public sealed class AppHarness : IDisposable
         h.Engine = new CaptureEngine(h.Settings, h.Store, h.Queue, h.Api, new FakeNormalizer(), new FakeAnalyzer(), new FixedContext(null),
             new FakeWriter(), h.Time);
         h.Engine.HudRequested += m => { lock (h.Hud) h.Hud.Add(m); };
-        h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, new FixedContext(null));
+        // Backoff waits forever (until cancelled), so a test sees one connection at a time.
+        var realtime = transport is null ? null : new RealtimeClient(h.Api, transport, h.Time, (_, ct) => Task.Delay(Timeout.Infinite, ct));
+        h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, new FixedContext(null), realtime: realtime);
         return h;
     }
 
@@ -309,5 +312,100 @@ public class AppModelTests
     {
         for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(20);
         return condition();
+    }
+}
+
+/// <summary>Opens a stream that sends one keepalive, then stays open until cancelled.</summary>
+public sealed class HangingTransport : ISseTransport
+{
+    int opens;
+    public int Opens => Volatile.Read(ref opens);
+    public TaskCompletionSource Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task<IAsyncEnumerable<string>> OpenAsync(Uri url, CancellationToken ct)
+    {
+        Interlocked.Increment(ref opens);
+        return Task.FromResult(Lines(ct));
+    }
+
+    async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        yield return ":keepalive";
+        try { await Task.Delay(Timeout.Infinite, ct); }
+        finally { Closed.TrySetResult(); }
+    }
+}
+
+public class AppModelRealtimeTests
+{
+    static FakeApi Api() => new() { Token = () => new RealtimeToken("t", 0, 3_600_000, "capture:abc", "main.realtime.ably.net") };
+
+    static async Task Eventually(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10);
+        Assert.True(condition());
+    }
+
+    [Fact]
+    public async Task RealtimeStartsWhenSignedIn()
+    {
+        var transport = new HangingTransport();
+        using var h = await AppHarness.CreateAsync(Api(), token: "dev", transport: transport);
+        h.Model.Start();
+        await Eventually(() => h.Model.Live);
+        Assert.Equal(1, transport.Opens);
+        await h.Model.StopAsync();
+        Assert.False(h.Model.Live);
+    }
+
+    [Fact]
+    public async Task ConnectingCatchesUp()
+    {
+        var api = Api();
+        var c = Samples.Remote("AAAAAAAAAAAAAAAA");
+        api.Recent = [c];
+        api.Downloads[c.PrivateUrl] = FixtureImages.Image("elsewhere");
+        using var h = await AppHarness.CreateAsync(api, token: "dev", transport: new HangingTransport());
+        h.Model.Start();
+        await Eventually(() => h.Store.Records.Any(r => r.Remote?.PublicId == c.PublicId));
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task NoRealtimeUntilSignIn()
+    {
+        var transport = new HangingTransport();
+        using var h = await AppHarness.CreateAsync(Api(), token: null, transport: transport);
+        h.Model.Start();
+        await Task.Delay(100);
+        Assert.Equal(0, transport.Opens);
+        Assert.True(await h.Model.SignInAsync("a@b.c", "pw", "PC"));
+        await Eventually(() => h.Model.Live);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task SignOutStopsRealtime()
+    {
+        var transport = new HangingTransport();
+        using var h = await AppHarness.CreateAsync(Api(), token: "dev", transport: transport);
+        h.Model.Start();
+        await Eventually(() => h.Model.Live);
+        h.Model.SignOut();
+        await transport.Closed.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await Eventually(() => !h.Model.Live);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task ARevokedTokenSignsOutWhenRealtimeStops()
+    {
+        // The realtime token call says 401: /me confirms it, and the app signs out.
+        var api = new FakeApi { Me = () => throw new ApiException(ApiErrorKind.Unauthorized, 401) };
+        using var h = await AppHarness.CreateAsync(api, token: "dev", transport: new HangingTransport());
+        h.Model.Start();
+        await Eventually(() => !h.Model.SignedIn);
+        Assert.Null(h.Tokens.Token);
+        await h.Model.StopAsync();
     }
 }
