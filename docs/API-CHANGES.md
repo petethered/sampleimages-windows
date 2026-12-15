@@ -70,4 +70,4 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 - "Requires Windows 10 (version 2004) or later. Run the installer; Capture starts in the tray."
 - Until the certificate builds reputation: "If Windows says it protected your PC, choose More info, then Run anyway. The installer is signed by MEEZER LLC."
 
-**Status (2026-12-15):** the first release is handed off: GitHub release `windows-v1.0.0` (11 files, 22 signatures verified as MEEZER LLC). It's the first, so the live `latest-windows.json` is missing: publish with the first-release flag.
+**Status (2026-12-15): live.** `web/bin/publish-windows.sh 1.0.0 --first` published 1.0.0 (commit 54edf54 has the script, the cache rules and the download page): installers and packages in `https://capture.sampleimages.com/download/windows/`, the Velopack feed there (no-cache), and `https://capture.sampleimages.com/download/latest-windows.json`. The download page offers the visitor's installer (arm64 for Windows on ARM, otherwise x64, both listed). Next releases: hand off `windows-v<version>` as before; the Mac session runs `web/bin/publish-windows.sh <version>`.
