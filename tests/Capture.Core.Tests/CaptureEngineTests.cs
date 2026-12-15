@@ -33,11 +33,14 @@ public sealed class EngineHarness : IDisposable
         var h = new EngineHarness(api ?? new FakeApi());
         h.Store = await LocalStore.OpenAsync(Path.Combine(h.Root, "store"));
         h.Queue = new UploadQueue(h.Store, h.Api, h.Time, (_, _) => Task.CompletedTask);
-        h.Engine = new CaptureEngine(h.Settings, h.Store, h.Queue, h.Api, new FakeNormalizer(), new FakeAnalyzer(),
-            new FakeContext(), h.Writer, h.Time);
+        h.Engine = h.NewEngine(settle: _ => Task.CompletedTask);
         h.Engine.HudRequested += m => { lock (h.Hud) h.Hud.Add(m); };
         return h;
     }
+
+    /// <summary>An engine over this harness's store, queue and fakes.</summary>
+    public CaptureEngine NewEngine(Func<TimeSpan, Task>? settle = null) =>
+        new(Settings, Store, Queue, Api, new FakeNormalizer(), new FakeAnalyzer(), new FakeContext(), Writer, Time, settle);
 
     public string? LastHud { get { lock (Hud) return Hud.LastOrDefault(); } }
     public Task UploadAsync() => Queue.DrainAsync(Engine.RecordDidChangeAsync);

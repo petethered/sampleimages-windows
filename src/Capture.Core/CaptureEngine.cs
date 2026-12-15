@@ -2,6 +2,7 @@ using Capture.Core.Api;
 using Capture.Core.Clipboard;
 using Capture.Core.Image;
 using Capture.Core.Inputs;
+using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
 
@@ -31,12 +32,30 @@ public sealed class CaptureEngine
     readonly HashSet<string> inFlight = [];
     /// <summary>The hotkey copy-window timers, kept so they aren't collected before they fire.</summary>
     readonly Dictionary<Guid, ITimer> hotkeyTimers = [];
+    /// <summary>Waits before acting on another device's capture.created (see <see cref="EchoSettle"/>).</summary>
+    readonly Func<TimeSpan, Task> settle;
+    /// <summary>Work started by realtime events, each removed when it finishes (tests wait on it).</summary>
+    readonly Dictionary<Guid, Task> remoteWork = [];
+    /// <summary>Captures deleted elsewhere recently, so a download already under way can't bring one back.</summary>
+    readonly List<string> deletedRemote = [];
+    const int DeletedMemory = 200;
+    /// <summary>publicIds being fetched from elsewhere right now.</summary>
+    readonly HashSet<string> fetchingRemote = [];
+    readonly SemaphoreSlim downloads = new(2);
+
+    /// <summary>
+    /// How long a capture.created from elsewhere waits before it's fetched: this device's own
+    /// upload can be announced before its response arrives, and must land first (API.md §6.5).
+    /// </summary>
+    public static TimeSpan EchoSettle { get; } = TimeSpan.FromSeconds(3);
+    public const int CatchUpCount = 20;
 
     public CaptureEngine(AppSettings settings, LocalStore store, UploadQueue queue, ICaptureApi api, IImageNormalizer normalizer,
-        IImageAnalyzer analyzer, IContextReader context, IClipboardWriter writer, TimeProvider time)
+        IImageAnalyzer analyzer, IContextReader context, IClipboardWriter writer, TimeProvider time, Func<TimeSpan, Task>? settle = null)
     {
         this.settings = settings; this.store = store; this.queue = queue; this.api = api; this.normalizer = normalizer;
         this.analyzer = analyzer; this.context = context; this.writer = writer; this.time = time;
+        this.settle = settle ?? (d => Task.Delay(d, time));
     }
 
     /// <summary>Newest first.</summary>
@@ -187,6 +206,7 @@ public sealed class CaptureEngine
     public async Task RecordDidChangeAsync(CaptureRecord record)
     {
         RecordsChanged?.Invoke();
+        if (record.Status == CaptureStatus.Uploaded && record.Remote is { } uploaded) await DropRemoteCopiesAsync(uploaded.PublicId, record.Id);
         if (record.CopyUrlWhenUploadedBy is not { } deadline) return;
         switch (record.Status)
         {
@@ -314,6 +334,200 @@ public sealed class CaptureEngine
         { Kind: ApiErrorKind.Rejected, Status: 404 } => HudMessages.DeletedOnWeb,
         _ => fallback,
     };
+
+    // --- Realtime: captures made elsewhere (BEHAVIOR.md §13) ----------------------------------
+
+    /// <summary>
+    /// Acts on a change notice from the account's channel. Fetching and downloading run in the
+    /// background, at most two downloads at once; deletes happen straight away.
+    /// </summary>
+    public async Task ApplyAsync(RealtimeEvent e)
+    {
+        if (e.PublicId is not { } publicId) return;
+        switch (e.Kind)
+        {
+            case RealtimeEventKind.Created: Track(() => AddRemoteAsync(publicId, known: null, settleFirst: true)); break;
+            case RealtimeEventKind.Updated: Track(() => RefreshRemoteAsync(publicId)); break;
+            case RealtimeEventKind.Deleted: await RemoveRemoteAsync(publicId); break;
+        }
+    }
+
+    /// <summary>
+    /// After (re)connecting, makes the account's newest captures match the server: adds the ones
+    /// this PC is missing (newer than the oldest it keeps, or any when it keeps none), refreshes the
+    /// links and sharing of the ones it has, and removes uploaded ones the server no longer lists
+    /// within that window (deleted while this PC was away).
+    /// </summary>
+    public async Task CatchUpAsync()
+    {
+        IReadOnlyList<RemoteCapture> recent;
+        try { recent = await api.RecentCapturesAsync(CatchUpCount); }
+        catch (ApiException e)
+        {
+            Log.Info("catch-up skipped ({K})", e.Kind);
+            return;
+        }
+        var records = store.Records;
+        var listed = new Dictionary<string, RemoteCapture>();
+        foreach (var c in recent) listed.TryAdd(c.PublicId, c);
+        // The window the list speaks for: everything if it came back short, otherwise from its oldest entry.
+        DateTimeOffset? windowStart = recent.Count < CatchUpCount ? null
+            : DateTimeOffset.FromUnixTimeSeconds(recent.Min(c => c.CreatedAt));
+        var now = time.GetUtcNow();
+        foreach (var record in records)
+        {
+            if (record.Remote?.PublicId is not { } publicId) continue;
+            if (listed.TryGetValue(publicId, out var fresh))
+            {
+                if (fresh.Shared != record.Remote.Shared || fresh.PrivateUrl != record.Remote.PrivateUrl)
+                    await store.UpdateAsync(record.Id, r => r with { Remote = fresh, RemoteFetchedAt = now });
+            }
+            else if (windowStart is not { } start || record.CreatedAt >= start)
+            {
+                await RemoveQuietlyAsync(record.Id);
+            }
+        }
+        var oldest = store.Records.LastOrDefault()?.CreatedAt;
+        foreach (var capture in recent)
+        {
+            if (records.Any(r => r.Remote?.PublicId == capture.PublicId)) continue;
+            if (oldest is { } o && DateTimeOffset.FromUnixTimeSeconds(capture.CreatedAt) <= o) continue;
+            Track(() => AddRemoteAsync(capture.PublicId, capture, settleFirst: false));
+        }
+        RecordsChanged?.Invoke();
+    }
+
+    /// <summary>Waits for every fetch and download realtime events have started.</summary>
+    public async Task WaitForRemoteWorkAsync()
+    {
+        while (true)
+        {
+            Task? next;
+            lock (gate) next = remoteWork.Values.FirstOrDefault();
+            if (next is null) return;
+            await next;
+        }
+    }
+
+    /// <summary>How many realtime jobs are still running.</summary>
+    public int PendingRemoteWork { get { lock (gate) return remoteWork.Count; } }
+
+    void Track(Func<Task> work)
+    {
+        var id = Guid.NewGuid();
+        lock (gate)
+        {
+            remoteWork[id] = Task.Run(async () =>
+            {
+                try { await work(); }
+                catch (Exception e) { Log.Warn("remote capture work failed: {E}", e); }
+                finally { lock (gate) remoteWork.Remove(id); }
+            });
+        }
+    }
+
+    bool HasRecord(string publicId) => store.Records.Any(r => r.Remote?.PublicId == publicId);
+
+    async Task AddRemoteAsync(string publicId, RemoteCapture? known, bool settleFirst)
+    {
+        lock (gate)
+            if (!fetchingRemote.Add(publicId)) return;
+        try
+        {
+            if (HasRecord(publicId)) return;
+            if (settleFirst)
+            {
+                await settle(EchoSettle);
+                if (HasRecord(publicId)) return;
+            }
+            RemoteCapture remote;
+            if (known is not null) remote = known;
+            else
+            {
+                try { remote = await api.GetCaptureAsync(publicId); }
+                catch (ApiException) { return; } // deleted meanwhile, or offline: the next catch-up tries again
+            }
+            byte[] bytes;
+            await downloads.WaitAsync();
+            try { bytes = await api.DownloadAsync(remote.PrivateUrl); }
+            catch (ApiException e)
+            {
+                Log.Info("couldn't download a capture from elsewhere ({K})", e.Kind);
+                return;
+            }
+            finally { downloads.Release(); }
+
+            var prepared = await Task.Run(() => normalizer.Normalize(bytes) is { } image ? (image, normalizer.Thumbnail(image.Data)) : default);
+            if (prepared.image is not { } normalized) return;
+            lock (gate)
+            {
+                // These pixels are already here: this device's own capture, still uploading.
+                if (inFlight.Contains(normalized.PixelHash)) return;
+                if (deletedRemote.Contains(publicId)) return;
+            }
+            if (store.FindByPixelHash(normalized.PixelHash) is not null || HasRecord(publicId)) return;
+
+            var id = Guid.NewGuid();
+            var name = id.ToString().ToUpperInvariant();
+            var kind = remote.Kind ?? CaptureKind.Screenshot;
+            var c = remote.Context;
+            var meta = new CaptureMeta(kind, remote.CreatedAt, c?.App, c?.Window, c?.Url, c?.Ocr ?? "", c?.Tags ?? [], null);
+            var record = new CaptureRecord(id, DateTimeOffset.FromUnixTimeSeconds(remote.CreatedAt), kind, CaptureSource.Remote, meta,
+                normalized.PixelHash, $"{name}.{normalized.Ext}", $"{name}.jpg", normalized.Mime, CaptureStatus.Uploaded,
+                Remote: remote, RemoteFetchedAt: time.GetUtcNow());
+            try { await store.AddAsync(record, normalized.Data, prepared.Item2); }
+            catch (IOException e)
+            {
+                Log.Error("couldn't save a capture from elsewhere: {E}", e);
+                return;
+            }
+            Log.Info("added a capture from elsewhere ({N} bytes)", normalized.Data.Length);
+            RecordsChanged?.Invoke();
+        }
+        finally
+        {
+            lock (gate) fetchingRemote.Remove(publicId);
+        }
+    }
+
+    async Task RefreshRemoteAsync(string publicId)
+    {
+        var ids = store.Records.Where(r => r.Remote?.PublicId == publicId).Select(r => r.Id).ToList();
+        if (ids.Count == 0) return;
+        RemoteCapture remote;
+        try { remote = await api.GetCaptureAsync(publicId); }
+        catch (ApiException) { return; }
+        var now = time.GetUtcNow();
+        foreach (var id in ids) await store.UpdateAsync(id, r => r with { Remote = remote, RemoteFetchedAt = now });
+        RecordsChanged?.Invoke();
+    }
+
+    async Task RemoveRemoteAsync(string publicId)
+    {
+        lock (gate)
+        {
+            deletedRemote.Add(publicId);
+            if (deletedRemote.Count > DeletedMemory) deletedRemote.RemoveRange(0, deletedRemote.Count - DeletedMemory);
+        }
+        foreach (var record in store.Records.Where(r => r.Remote?.PublicId == publicId).ToList())
+            await RemoveQuietlyAsync(record.Id);
+        RecordsChanged?.Invoke();
+    }
+
+    /// <summary>This device's upload finished: a copy that arrived from elsewhere for the same capture goes.</summary>
+    async Task DropRemoteCopiesAsync(string publicId, Guid keep)
+    {
+        var copies = store.Records.Where(r => r.Id != keep && r.Source == CaptureSource.Remote && r.Remote?.PublicId == publicId).ToList();
+        foreach (var copy in copies) await RemoveQuietlyAsync(copy.Id);
+        if (copies.Count > 0) RecordsChanged?.Invoke();
+    }
+
+    /// <summary>Removes the app's own record and files (never anything in the Screenshots folder).</summary>
+    async Task RemoveQuietlyAsync(Guid id)
+    {
+        try { await store.RemoveAsync(id); }
+        catch (IOException e) { Log.Warn("couldn't remove a capture: {E}", e); }
+    }
 
     // --- Search ----------------------------------------------------------------------------
 

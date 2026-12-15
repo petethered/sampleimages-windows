@@ -104,10 +104,16 @@ public sealed class FakeApi : ICaptureApi
     readonly List<(string, bool)> shared = [];
     readonly Lock gate = new();
 
-    public FakeApi(params Upload[] uploads) => this.uploads = new(uploads.Length > 0 ? uploads : [OkUpload()]);
+    public FakeApi(params Upload[] uploads)
+    {
+        this.uploads = new(uploads.Length > 0 ? uploads : [OkUpload()]);
+        Capture = id => ById.TryGetValue(id, out var c) ? c : Samples.Remote(id);
+    }
 
     /// <summary>What <see cref="GetCaptureAsync"/> and <see cref="SetSharedAsync"/> start from, or throw.</summary>
-    public Func<string, RemoteCapture> Capture { get; set; } = id => Samples.Remote(id);
+    public Func<string, RemoteCapture> Capture { get; set; }
+    /// <summary>Captures by publicId that the default <see cref="Capture"/> serves.</summary>
+    public Dictionary<string, RemoteCapture> ById { get; } = [];
     public Func<Account> Me { get; set; } = () => new Account("test@example.com", true);
     public Func<SignInResult> SignIn { get; set; } = () => new SignInResult("token", true);
     /// <summary>Called inside each upload before it answers (tests use it to hold an upload open).</summary>
