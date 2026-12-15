@@ -41,7 +41,8 @@ Pete works with Claude over SSH, where screenshots can't be pasted. Capture turn
     Needs `client=windows` on the API first (CLAUDE.md, "No server access").
 11. **Settings window**, with the Mac's S3 tabs: Account, Capture, Shortcut, General. Launch at login lives here.
 12. **Drops onto the open flyout** (Phase 6) upload like Mac drops: files, browser images, addresses fetched under the same rules. The links are copied one per line.
-13. **Release** (its own phase): Velopack per-user installer with updates, Authenticode signing through Azure Artifact Signing (set up; `SIGNING.md`), x64 + ARM64. Download from capture.sampleimages.com, through a separate `latest-windows.json` next to the Mac's `latest.json`. The web download page then detects the OS (a web change made from the Mac session).
+13. **Release** (its own phase): Velopack per-user installer with updates, Authenticode signing through Azure Artifact Signing (set up; `SIGNING.md`), x64 + ARM64. Download from capture.sampleimages.com, through a separate `latest-windows.json` next to the Mac's `latest.json`. The web download page then detects the OS (a web change made from the Mac session). Built in Phase 5 (`docs/plans/2026-12-15-capture-windows-phase5.md`); the hosting and download page are `API-CHANGES.md` item 3.
+14. **Share target** (Phase 5, added by Pete 2026-12-15): Capture appears in the Windows Share window (Snipping Tool, Photos, Explorer) through a signed package with external location. A shared image uploads like a drop and its link is copied.
 
 ## Out of v1
 
@@ -49,7 +50,7 @@ Pete works with Claude over SSH, where screenshots can't be pasted. Capture turn
 - Our own capture overlay (decision 4).
 - Send To → Capture, and dropping on the tray icon (impossible).
 - Clipboard text history (Plan 5 on the Mac comes first).
-- MSIX and winget (after releases are stable).
+- A full MSIX and winget (after releases are stable). The small share package is the only MSIX in v1.
 
 ## Anti-goals
 

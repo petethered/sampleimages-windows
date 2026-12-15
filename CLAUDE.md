@@ -17,7 +17,7 @@ Background: the root `CLAUDE.md`, the design spec `docs/specs/2026-12-14-capture
 
 ## Status
 
-Phases 0–1 are built (2026-12-14): `docs/plans/2026-12-14-capture-windows.md`, verified live with test@example.com. Phase 2 (browser addresses, OCR, editable excluded apps) is built: `docs/plans/2026-12-14-capture-windows-phase2.md`. Phase 3 (live updates from other devices) is built (`...-phase3.md`) and verified live with test@example.com: a capture from another device appears in about 5 s, a delete in under a second. Phase 4 (Ctrl+Shift+4 opens Snipping Tool; Shortcut tab) is built (`...-phase4.md`); pressing the real shortcut is left to Pete's manual check. Phase 6 (drops onto the flyout) is built (`...-phase6.md`); a real drag from Explorer and from a browser is left to Pete's manual check. Phase 5 (signed release, updates, Share target; `...-phase5.md`) is mostly built: Velopack install hooks, daily update checks with Install…, receiving shares, the share package, `bin\release.ps1` (proven unsigned with `-DryRun`, plus an install and uninstall on this PC) and the hand-off write-up (`docs/API-CHANGES.md` item 3). Signing, the first signed release and the live Share check wait on Pete installing the Azure CLI and the Artifact Signing client tools and running `az login` (and `gh auth login` for the hand-off). Rulings are in the git-ignored ledgers under `.superpowers/sdd/`; `git log` is the record. Still waiting on a person: the manual checks (Snipping Tool, Win+PrtScn, offline, sleep, Task Manager).
+Phases 0–1 are built (2026-12-14): `docs/plans/2026-12-14-capture-windows.md`, verified live with test@example.com. Phase 2 (browser addresses, OCR, editable excluded apps) is built: `docs/plans/2026-12-14-capture-windows-phase2.md`. Phase 3 (live updates from other devices) is built (`...-phase3.md`) and verified live with test@example.com: a capture from another device appears in about 5 s, a delete in under a second. Phase 4 (Ctrl+Shift+4 opens Snipping Tool; Shortcut tab) is built (`...-phase4.md`); pressing the real shortcut is left to Pete's manual check. Phase 6 (drops onto the flyout) is built (`...-phase6.md`); a real drag from Explorer and from a browser is left to Pete's manual check. Phase 5 (signed release, updates, Share target; `...-phase5.md`) is built and verified on this PC (2026-12-15): a signed 1.0.0 built with every file signed by MEEZER LLC, installed, and shared to from Snipping Tool and Explorer. The first public release waits on Pete's go for the hand-off (see Releasing). Rulings are in the git-ignored ledgers under `.superpowers/sdd/`; `git log` is the record. Still waiting on a person: the manual checks (Snipping Tool, Win+PrtScn, offline, sleep, Task Manager).
 
 ## Decisions (confirmed with Pete, 2026-12-14)
 
@@ -76,6 +76,7 @@ windows\bin\setup.ps1             # check the machine (add -Install to winget-in
 windows\bin\check.ps1             # build Release + run all tests + the privacy log check → SUMMARY
 windows\bin\check.ps1 -Filter Multipart   # one test class
 windows\bin\sign.ps1 <files>              # sign with MEEZER LLC's certificate and verify (docs/SIGNING.md)
+windows\bin\release.ps1 -Notes "…"        # build, sign and hand off a release (see Releasing)
 dotnet run --project windows\src\Capture.App   # run the app
 ```
 
@@ -128,9 +129,50 @@ From the feasibility report; check them on the real machine.
 - **Launch at login:** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. The user can disable it in Task Manager (`StartupApproved`), so read the state back.
 - **SmartScreen** warns on new signers until reputation builds, even with a signed build.
 
+## Releasing
+
+One command, from a clean, pushed `main`. Bump `windows/VERSION` (x.y.z), commit, push, then:
+
+```powershell
+windows\bin\release.ps1 -Notes "What changed"              # build, sign, verify, hand off
+windows\bin\release.ps1 -Notes "…" -NoHandOff              # everything except the GitHub release
+windows\bin\release.ps1 -DryRun                            # unsigned packaging check; never publish its output
+```
+
+What it does:
+1. **Checks:**
+   - the tools (Windows SDK `makeappx`/`signtool`, `vpk` from `windows\dotnet-tools.json`, the Artifact Signing dlib);
+   - `az account show` and `gh auth status`;
+   - a clean, pushed `main`;
+   - `VERSION` above the live `https://capture.sampleimages.com/download/latest-windows.json`. A missing file needs `-FirstRelease`; an unreadable one stops the release.
+2. **For x64 and ARM64:**
+   - `dotnet publish`, self-contained (.NET bundled, as Pete chose on 2026-12-15);
+   - pack the share package (`packaging\share`) with `makeappx`;
+   - sign `Capture.exe`, `Capture.dll`, `Capture.Core.dll` and `Capture.Share.msix` with `sign.ps1`;
+   - `vpk pack`: packId `com.meezer.capturesampleimages`, channel `win-<arch>`, a Start menu shortcut only, no portable zip, `--signParams` with the same signtool arguments, so `Setup.exe`, `Update.exe` and Velopack's DLLs are signed too.
+3. **Verifies** each of our files and both installers: `signtool verify /pa`, plus the signer must be MEEZER LLC (`Get-Signer` in `lib.ps1`).
+4. **Writes** `latest-windows.json` into `windows\release\<version>\` (git-ignored).
+5. **Hands off:** `gh release create windows-v<version>` on the private repo. The Mac session uploads the files to `/download/windows/` and the download page reads `latest-windows.json` (`docs/API-CHANGES.md` item 3). Handing off is what makes a release public, so ask Pete first.
+
+`release-lib.ps1` holds the version gate, `latest-windows.json` and the signature check. `test-release.ps1` tests them, and `check.ps1` runs it.
+
+**In the app:**
+- `Program.Main` runs Velopack's hooks first.
+- Install and update register the share package (`Platform\ShareRegistration.cs`), with the install folder as its external location.
+- Uninstall turns off launch at login and removes the package, and keeps `%LOCALAPPDATA%\Capture\`.
+- `UpdateChecker` checks the feed daily (Settings → General). A found update shows "Capture x is available." → Install… in the flyout.
+
+**The share target** works only in an installed, signed copy: Windows accepts the share package only once it's signed, and its Publisher must match the certificate's subject exactly (`CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US`, also in `src\Capture.App\app.manifest`). A share starts `Capture.exe` with a `ShareOperation`:
+1. It copies the images into `%LOCALAPPDATA%\Capture\share\<id>\`.
+2. It hands the paths to the running copy over a current-user pipe, or becomes the app itself.
+3. The running copy uploads them like a drop (no context), copies the links and deletes the copies.
+
+This was verified live on 2026-12-15, from Snipping Tool and Explorer.
+
 ## Where data lives
 
-- Captures, thumbnails and the upload queue: `%LOCALAPPDATA%\Capture\`. **Phase 5:** Velopack installs to `%LOCALAPPDATA%\<packId>\` and deletes it on uninstall, so the packId must not be `Capture` (use `com.meezer.capturesampleimages`) (`records.json`, `images\`, `thumbs\`), the newest 50. Use the same JSON shape as the Mac's `records.json` (BEHAVIOR.md).
+- Captures, thumbnails and the upload queue: `%LOCALAPPDATA%\Capture\` (`records.json`, `images\`, `thumbs\`), the newest 50. Shares wait in `share\` until stored.
+- The installed app: `%LOCALAPPDATA%\com.meezer.capturesampleimages\` (Velopack: `current\`, `Update.exe`), deleted on uninstall, which is why the packId isn't `Capture`. The share package registers under `C:\Program Files\WindowsApps\` with that folder as its external location. Use the same JSON shape as the Mac's `records.json` (BEHAVIOR.md).
 - Settings: `%LOCALAPPDATA%\Capture\settings.json`.
 - Device token: Credential Manager, target `com.meezer.capturesampleimages`, user `deviceToken`.
 - Logs: `%LOCALAPPDATA%\Capture\logs\`, redacted, rolled daily, 7 days kept.

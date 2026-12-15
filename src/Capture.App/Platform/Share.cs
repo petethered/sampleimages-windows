@@ -47,7 +47,7 @@ public static class ShareReceiver
                     await source.CopyToAsync(target);
                     paths.Add(path);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("a shared file couldn't be read: {E}", e.GetType().Name); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("a shared file couldn't be read: {E}", e); }
             }
             if (paths.Count == 0 && await data.BitmapAsync() is { } bitmap)
             {
@@ -96,7 +96,7 @@ public static class ShareReceiver
     internal static void TryDelete(string folder)
     {
         try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("share folder not removed: {E}", e.GetType().Name); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("share folder not removed: {E}", e); }
     }
 }
 
@@ -159,7 +159,7 @@ public static class ShareHandoff
                     if (paths.Count > 0) received(paths);
                 }
                 catch (OperationCanceledException) { return; }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("share pipe: {E}", e.GetType().Name); await Task.Delay(500); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("share pipe: {E}", e); await Task.Delay(500); }
             }
         });
         return stop;

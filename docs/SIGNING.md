@@ -30,14 +30,14 @@ Capture for Windows is signed with **Azure Artifact Signing** (formerly Trusted 
 windows\bin\sign.ps1 path\to\Capture.exe [more files...]
 ```
 
-It finds the 64-bit `signtool.exe` and the x64 `Azure.CodeSigning.Dlib.dll`, then runs:
+It finds the 64-bit `signtool.exe` and the x64 `Azure.CodeSigning.Dlib.dll` (by its PE type: the current client tools put it at the top of `%LOCALAPPDATA%\Microsoft\MicrosoftArtifactSigningClientTools\`, not under `x64\`), then runs:
 
 ```powershell
 signtool.exe sign /v /debug /fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 `
-  /dlib "<...>\x64\Azure.CodeSigning.Dlib.dll" /dmdf "windows\signing\metadata.json" <file>
+  /dlib "<...>\Azure.CodeSigning.Dlib.dll" /dmdf "windows\signing\metadata.json" <file>
 ```
 
-It then checks each file with `signtool verify /pa /v`.
+It then checks each file with `signtool verify /pa /v`, and that the signing certificate's name is MEEZER LLC (`Get-Signer`; signtool's "Issued to" lines start at Microsoft's root). The certificates are short-lived and rotate, but the subject stays `CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US`, which the share package's Publisher must match.
 
 **Success looks like this:**
 - signtool prints `Successfully signed`;

@@ -72,7 +72,7 @@ public sealed partial class UpdateChecker : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Log.Warn("update check failed: {E}", e.GetType().Name);
+            Log.Warn("update check failed: {E}", e);
             if (userAsked) announce(HudMessages.UpdateCheckFailed);
         }
         finally { Volatile.Write(ref checking, 0); }
@@ -84,7 +84,7 @@ public sealed partial class UpdateChecker : ObservableObject, IDisposable
         try { await source.DownloadAndRestartAsync(CancellationToken.None); }
         catch (Exception e)
         {
-            Log.Warn("update install failed: {E}", e.GetType().Name);
+            Log.Warn("update install failed: {E}", e);
             announce(HudMessages.UpdateInstallFailed);
         }
     }
