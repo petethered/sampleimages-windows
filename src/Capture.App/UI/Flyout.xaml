@@ -87,7 +87,7 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </Button>
-                        <Button Style="{StaticResource AccentButton}" IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyAiPasteCommand}"
+                        <Button Style="{StaticResource AccentButton}" IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyAiPasteCommand}" AutomationProperties.Name="Copy for AI paste"
                                 ToolTip="Copy the link with the text in the image, ready to paste to Claude">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Margin="0,0,6,0" Text="✦" />

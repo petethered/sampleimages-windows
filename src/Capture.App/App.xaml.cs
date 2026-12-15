@@ -17,8 +17,11 @@ namespace Capture.App;
 public partial class App : Application
 {
     const string InstanceName = @"Local\com.meezer.capturesampleimages";
+    /// <summary>Set by a second launch: the running copy opens its flyout.</summary>
+    const string OpenSignal = @"Local\com.meezer.capturesampleimages.open";
 
     Mutex? instance;
+    EventWaitHandle? openSignal;
     HiddenWindow? hidden;
     AppModel? model;
     TrayIcon? tray;
@@ -33,6 +36,8 @@ public partial class App : Application
         instance = new Mutex(initiallyOwned: true, InstanceName, out var first);
         if (!first)
         {
+            // Already running: ask that copy to open its flyout, and leave.
+            if (EventWaitHandle.TryOpenExisting(OpenSignal, out var signal)) { signal.Set(); signal.Dispose(); }
             Shutdown();
             return;
         }
@@ -58,6 +63,7 @@ public partial class App : Application
                 model.Settings.FirstRunDone = true;
                 new PinHintWindow(OpenSettings).Show();
             }
+            ListenForSecondLaunch();
             if (e.Args.Contains("--open-flyout")) OpenFlyout();
             if (e.Args.Contains("--open-settings")) OpenSettings();
         }
@@ -94,6 +100,17 @@ public partial class App : Application
     }
 
     void OpenFlyout() => flyout?.Toggle();
+
+    /// <summary>Opening Capture again (Start menu, a shortcut) shows the running copys flyout.</summary>
+    void ListenForSecondLaunch()
+    {
+        openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal);
+        var thread = new Thread(() =>
+        {
+            while (openSignal.WaitOne()) Dispatcher.BeginInvoke(() => { if (flyout is { IsVisible: false }) flyout.Toggle(); });
+        }) { IsBackground = true, Name = "second launch" };
+        thread.Start();
+    }
 
     static void OpenUrl(string url)
     {
