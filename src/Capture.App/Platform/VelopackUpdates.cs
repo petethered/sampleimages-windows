@@ -9,7 +9,8 @@ namespace Capture.App.Platform;
 /// Updates from capture.sampleimages.com/download/windows/ through Velopack. Each architecture has its
 /// own channel (<c>win-x64</c>, <c>win-arm64</c>), so a copy only ever sees builds for its own CPU.
 /// </summary>
-public sealed class VelopackUpdates : IUpdateSource
+/// <param name="quit">Quits the app cleanly (on the UI thread); Velopack applies the update once it has exited.</param>
+public sealed class VelopackUpdates(Action quit) : IUpdateSource
 {
     public const string FeedUrl = "https://capture.sampleimages.com/download/windows/";
 
@@ -35,15 +36,18 @@ public sealed class VelopackUpdates : IUpdateSource
         var update = found ?? await manager.CheckForUpdatesAsync().WaitAsync(ct)
             ?? throw new InvalidOperationException("no update to install");
         await manager.DownloadUpdatesAsync(update, cancelToken: ct);
-        manager.ApplyUpdatesAndRestart(update);
+        // Not ApplyUpdatesAndRestart: it exits the process at once, skipping the app's clean shutdown
+        // (uploads stopped, the store saved, the tray icon removed). Velopack waits for us to quit instead.
+        manager.WaitExitThenApplyUpdates(update.TargetFullRelease, silent: false, restart: true);
+        quit();
     }
 }
 
 /// <summary>A development build: nothing to update.</summary>
-public sealed class NoUpdates : IUpdateSource
+public sealed class DevBuildUpdates : IUpdateSource
 {
     public bool Installed => false;
-    public string CurrentVersion => typeof(NoUpdates).Assembly.GetName().Version?.ToString(3) ?? "";
+    public string CurrentVersion => typeof(DevBuildUpdates).Assembly.GetName().Version?.ToString(3) ?? "";
     public Task<string?> NewerVersionAsync(CancellationToken ct) => Task.FromResult<string?>(null);
     public Task DownloadAndRestartAsync(CancellationToken ct) => Task.CompletedTask;
 }

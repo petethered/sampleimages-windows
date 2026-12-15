@@ -1,5 +1,5 @@
 using Capture.App.Platform;
-using Capture.Core.Startup;
+
 
 namespace Capture.App.Tests;
 
@@ -21,17 +21,11 @@ public class InstallHooksTests
         }
     }
 
-    sealed class FakeLogin : ILoginItem
-    {
-        public bool IsEnabled { get; private set; } = true;
-        public void SetEnabled(bool on) => IsEnabled = on;
-    }
-
     [Fact]
     public async Task InstallRegistersTheSharePackage()
     {
         var share = new FakeShare();
-        await new InstallHooks(share, new FakeLogin()).AfterInstallAsync(@"C:\apps\current");
+        await new InstallHooks(share, new FakeLoginItem()).AfterInstallAsync(@"C:\apps\current");
         Assert.Equal([@"register C:\apps\current"], share.Calls);
     }
 
@@ -39,7 +33,7 @@ public class InstallHooksTests
     public async Task UpdateReRegistersTheSharePackage()
     {
         var share = new FakeShare();
-        await new InstallHooks(share, new FakeLogin()).AfterUpdateAsync(@"C:\apps\current");
+        await new InstallHooks(share, new FakeLoginItem()).AfterUpdateAsync(@"C:\apps\current");
         Assert.Equal([@"register C:\apps\current"], share.Calls);
     }
 
@@ -49,7 +43,8 @@ public class InstallHooksTests
         var data = Directory.CreateTempSubdirectory("capture-data-");
         File.WriteAllText(Path.Combine(data.FullName, "records.json"), "[]");
         var share = new FakeShare();
-        var login = new FakeLogin();
+        var login = new FakeLoginItem();
+        login.SetEnabled(true);
         await new InstallHooks(share, login).BeforeUninstallAsync();
         Assert.False(login.IsEnabled);
         Assert.Equal(["remove"], share.Calls);
@@ -60,16 +55,20 @@ public class InstallHooksTests
     [Fact]
     public async Task HookFailuresAreLoggedNotThrown()
     {
-        var hooks = new InstallHooks(new FakeShare { Throw = true }, new FakeLogin());
+        var hooks = new InstallHooks(new FakeShare { Throw = true }, new FakeLoginItem());
         await hooks.AfterInstallAsync(@"C:\apps\current");
         await hooks.AfterUpdateAsync(@"C:\apps\current");
         await hooks.BeforeUninstallAsync();
     }
 
+}
+
+public class VersionTests
+{
     [Fact]
     public void VersionComesFromVersionFile()
     {
-        var file = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "VERSION"));
+        var file = TestPaths.Repo("VERSION");
         var expected = File.ReadAllText(file).Trim();
         var info = typeof(InstallHooks).Assembly
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)

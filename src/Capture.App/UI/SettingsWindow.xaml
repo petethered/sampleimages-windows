@@ -305,6 +305,14 @@
                     <CheckBox Content="Open Capture at login" IsChecked="{Binding LaunchAtLogin}" Margin="0,4,0,0" />
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Updates" />
+                    <StackPanel>
+                        <CheckBox Content="Check for updates automatically" IsChecked="{Binding CheckUpdates}" IsEnabled="{Binding CanCheckForUpdates}" Margin="0,4,0,0" />
+                        <Button HorizontalAlignment="Left" Padding="12,3" Margin="0,4,0,0" Content="Check now…" Command="{Binding CheckNowCommand}" IsEnabled="{Binding CanCheckForUpdates}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding UpdateHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Your captures" />
                     <StackPanel>
                         <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0,3" Width="{StaticResource SettingsFieldWidth}" Text="{Binding DataFolderDisplay, Mode=OneWay}" />
@@ -317,14 +325,6 @@
                     <StackPanel>
                         <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Width="{StaticResource SettingsFieldWidth}" HorizontalAlignment="Left" Text="{Binding OcrLanguagesText}" />
                         <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.OcrHint}" />
-                    </StackPanel>
-                </DockPanel>
-                <DockPanel Style="{StaticResource Row}">
-                    <TextBlock Style="{StaticResource Label}" Text="Updates" />
-                    <StackPanel>
-                        <CheckBox Content="Check for updates automatically" IsChecked="{Binding CheckUpdates}" IsEnabled="{Binding CanCheckForUpdates}" Margin="0,4,0,0" />
-                        <Button HorizontalAlignment="Left" Padding="12,3" Margin="0,6,0,0" Content="Check now…" Command="{Binding CheckNowCommand}" IsEnabled="{Binding CanCheckForUpdates}" />
-                        <TextBlock Style="{StaticResource Hint}" Text="{Binding UpdateHint}" />
                     </StackPanel>
                 </DockPanel>
             </StackPanel>

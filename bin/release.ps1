@@ -1,4 +1,4 @@
-#Requires -Version 7
+#Requires -Version 7.3
 <#
 .SYNOPSIS
   Builds a signed Capture for Windows release (x64 and ARM64), checks every signature, writes
@@ -20,7 +20,6 @@ param([string]$Notes = '', [switch]$FirstRelease, [switch]$NoHandOff, [switch]$D
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\lib.ps1"
 . "$PSScriptRoot\release-lib.ps1"
-$sw = [Diagnostics.Stopwatch]::StartNew()
 $repo = Get-RepoRoot
 $win = Join-Path $repo 'windows'
 $packId = 'com.meezer.capturesampleimages'
@@ -30,7 +29,6 @@ if ($DryRun) { $NoHandOff = $true }
 
 function Stop-Release([string]$Why) {
     Write-Fail $Why
-    Add-Note "took: $([int]$sw.Elapsed.TotalSeconds)s"
     Write-Summary 'FAIL'
     exit 1
 }
@@ -77,8 +75,9 @@ Write-Step "checking the tree and version $version"
 $branch = git -C $repo rev-parse --abbrev-ref HEAD
 $dirty = git -C $repo status --porcelain
 git -C $repo fetch -q origin main 2>$null
+$fetched = $LASTEXITCODE -eq 0
 $pushed = (git -C $repo rev-parse HEAD) -eq (git -C $repo rev-parse origin/main)
-$tree = if ($branch -ne 'main') { "on $branch, not main" } elseif ($dirty) { 'uncommitted changes' } elseif (-not $pushed) { 'main is not pushed (or is behind origin)' } else { $null }
+$tree = if (-not $fetched) { "couldn't fetch origin/main to check it's pushed" } elseif ($branch -ne 'main') { "on $branch, not main" } elseif ($dirty) { 'uncommitted changes' } elseif (-not $pushed) { 'main is not pushed (or is behind origin)' } else { $null }
 if ($tree) { if ($DryRun) { Write-Warn "tree: $tree" } else { Stop-Release "tree: $tree" } } else { Write-Ok 'clean, pushed main' }
 
 try {
@@ -90,7 +89,8 @@ if ($gate.Ok) { Write-Ok $gate.Message } elseif ($DryRun) { Write-Warn $gate.Mes
 Add-Note "version: $version"
 
 # --- 3. Build, sign and pack each architecture --------------------------------------
-$out = Join-Path $win "release\$version"
+# A dry run never shares a folder with a real release.
+$out = Join-Path $win ($DryRun ? "release\dryrun-$version" : "release\$version")
 $work = Join-Path $win 'artifacts\release'
 Remove-Item $out, $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $out, $work | Out-Null
@@ -131,7 +131,7 @@ foreach ($arch in $archs) {
 
     Write-Step "vpk pack ($arch)"
     $vpk = @('vpk', 'pack', '--packId', $packId, '--packVersion', $version, '--packDir', $publish, '--mainExe', 'Capture.exe',
-        '--packTitle', 'Capture', '--packAuthors', 'MEEZER LLC', '--icon', (Join-Path $win 'src\Capture.App\Assets\AppIcon.ico'),
+        '--packTitle', 'Capture', '--packAuthors', $script:Publisher, '--icon', (Join-Path $win 'src\Capture.App\Assets\AppIcon.ico'),
         '--channel', "win-$arch", '--runtime', "win-$arch", '--outputDir', $out, '--shortcuts', 'StartMenuRoot', '--noPortable')
     if ($signArgs) { $vpk += @('--signParams', $signArgs) }
     Push-Location $win
@@ -144,6 +144,13 @@ foreach ($arch in $archs) {
     $named = Join-Path $out (Get-SetupName -Version $version -Arch $arch)
     Move-Item $setup.FullName $named -Force
     $verifyList.Add($named)
+    # Update.exe and everything vpk signed inside the package: unpack it and check those too.
+    $nupkg = Get-ChildItem $out -Filter "*-win-$arch-full.nupkg" | Select-Object -First 1
+    if (-not $nupkg) { Stop-Release "vpk made no full package for $arch" }
+    $unpacked = Join-Path $work "$arch\nupkg"
+    Expand-Archive -LiteralPath (Copy-Item $nupkg.FullName (Join-Path $work "$arch.zip") -PassThru).FullName -DestinationPath $unpacked -Force
+    Get-ChildItem $unpacked -Recurse -File | Where-Object { $_.Extension -eq '.exe' -or $_.Name -like 'Capture*.dll' -or $_.Name -like 'Velopack*.dll' } |
+        ForEach-Object { $verifyList.Add($_.FullName) }
     $assets[$arch] = @{ Url = "$site/windows/$(Split-Path $named -Leaf)"; Size = (Get-Item $named).Length }
     Write-Ok "$(Split-Path $named -Leaf) ($([math]::Round((Get-Item $named).Length / 1MB, 1)) MB)"
 }
@@ -159,9 +166,9 @@ else {
         @{ File = $file; ExitCode = $code; Signer = $signer }
     }
     $bad = @(Get-UnsignedFiles $results)
-    if ($bad.Count -gt 0) { $bad | ForEach-Object { Write-Fail "not signed by MEEZER LLC: $_" }; Stop-Release "$($bad.Count) file(s) not signed by MEEZER LLC" }
-    Write-Ok "all $($verifyList.Count) signed by MEEZER LLC"
-    Add-Note "signatures: $($verifyList.Count) verified (MEEZER LLC)"
+    if ($bad.Count -gt 0) { $bad | ForEach-Object { Write-Fail "not signed by ${script:Publisher}: $_" }; Stop-Release "$($bad.Count) file(s) not signed by $script:Publisher" }
+    Write-Ok "all $($verifyList.Count) signed by $script:Publisher"
+    Add-Note "signatures: $($verifyList.Count) verified ($script:Publisher)"
 }
 
 # --- 5. latest-windows.json -----------------------------------------------------------
@@ -182,5 +189,4 @@ else {
     Add-Note "handed off: GitHub release windows-v$version"
 }
 
-Add-Note "took: $([int]$sw.Elapsed.TotalSeconds)s"
 if ($DryRun) { Write-Summary 'OK (dry run: unsigned, not for release)' } elseif ($NoHandOff) { Write-Summary 'OK (not handed off)' } else { Write-Summary 'OK' }

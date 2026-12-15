@@ -32,8 +32,8 @@ public class ShareReceiverTests
     public async Task SharedFilesAreCopiedBeforeCompleting()
     {
         var inbox = Fixtures.TempDir();
-        IReadOnlyList<string> seen = [];
-        var data = new FakeSharedData { OnCompleted = () => seen = ShareInbox.Pending(inbox) };
+        string[] seen = [];
+        var data = new FakeSharedData { OnCompleted = () => seen = Directory.GetFiles(inbox, "*", SearchOption.AllDirectories) };
         data.Files.Add(("Screenshot 2026-12-15.png", Png));
         data.Files.Add(("notes.txt", "hello"u8.ToArray()));
         var paths = await ShareReceiver.CollectAsync(data, inbox);
@@ -41,7 +41,10 @@ public class ShareReceiverTests
         var path = Assert.Single(paths);
         Assert.Equal("Screenshot 2026-12-15.png", Path.GetFileName(path));
         Assert.Equal(Png, File.ReadAllBytes(path));
-        Assert.Equal(paths, seen);
+        var copied = Assert.Single(seen);
+        Assert.Equal(Png, File.ReadAllBytes(path));
+        Assert.Equal(Path.GetFileName(path), Path.GetFileName(copied));
+        Assert.Equal(paths, ShareInbox.Pending(inbox));
         Directory.Delete(inbox, true);
     }
 
@@ -83,6 +86,14 @@ public class ShareReceiverTests
 
 public class ShareHandoffTests
 {
+    [Fact]
+    public void PipeNameIsPerUser()
+    {
+        var sid = System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+        Assert.EndsWith(sid, ShareHandoff.PipeName);
+        Assert.StartsWith("com.meezer.capturesampleimages.share", ShareHandoff.PipeName);
+    }
+
     [Fact]
     public async Task ShareHandsFilesToTheRunningCopy()
     {
@@ -144,8 +155,12 @@ public class AppModelShareTests
         await h.Model.StopAsync();
     }
 
+}
+
+public class ShareInboxTests
+{
     [Fact]
-    public async Task PendingSharesAreFoundAtStartup()
+    public void PendingSharesAreFoundAtStartup()
     {
         var inbox = Fixtures.TempDir();
         Directory.CreateDirectory(Path.Combine(inbox, "a"));
@@ -156,12 +171,39 @@ public class AppModelShareTests
         Assert.Empty(ShareInbox.Pending(Path.Combine(inbox, "missing")));
         Directory.Delete(inbox, true);
     }
+
+    [Fact]
+    public void PendingSkipsSharesStillBeingWrittenAndStrayRootFiles()
+    {
+        var inbox = Fixtures.TempDir();
+        Directory.CreateDirectory(Path.Combine(inbox, "abc" + ShareInbox.PartialSuffix));
+        File.WriteAllBytes(Path.Combine(inbox, "abc" + ShareInbox.PartialSuffix, "half.png"), [1]);
+        File.WriteAllBytes(Path.Combine(inbox, "stray.png"), [2]);
+        Assert.Empty(ShareInbox.Pending(inbox));
+        Directory.Delete(inbox, true);
+    }
+
+    [Fact]
+    public void RemoveDeletesOnlyShareFoldersInsideTheInbox()
+    {
+        var inbox = Fixtures.TempDir();
+        var share = Path.Combine(inbox, "one");
+        Directory.CreateDirectory(share);
+        File.WriteAllBytes(Path.Combine(share, "a.png"), [1]);
+        var outside = Fixtures.TempDir();
+        File.WriteAllBytes(Path.Combine(outside, "b.png"), [2]);
+        ShareInbox.Remove(inbox, [Path.Combine(share, "a.png"), Path.Combine(outside, "b.png")]);
+        Assert.False(Directory.Exists(share));
+        Assert.True(Directory.Exists(inbox));
+        Assert.True(File.Exists(Path.Combine(outside, "b.png")));
+        Directory.Delete(inbox, true);
+        Directory.Delete(outside, true);
+    }
 }
 
 public class SharePackageTests
 {
-    static string Repo(params string[] parts) =>
-        Path.GetFullPath(Path.Combine([AppContext.BaseDirectory, "..", "..", "..", "..", "..", .. parts]));
+    static string Repo(params string[] parts) => TestPaths.Repo(parts);
 
     [Fact]
     public void ManifestIdentityMatchesSharePackage()
@@ -183,10 +225,7 @@ public class SharePackageTests
     {
         var package = System.Xml.Linq.XDocument.Load(Repo("packaging", "share", "AppxManifest.xml"));
         var types = package.Descendants().Where(e => e.Name.LocalName == "FileType").Select(e => e.Value).ToHashSet();
-        foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic" })
-        {
-            Assert.Contains(ext, types);
-            Assert.True(ImageFiles.IsImageExtension("x" + ext), ext);
-        }
+        Assert.NotEmpty(ImageFiles.Extensions);
+        foreach (var ext in ImageFiles.Extensions) Assert.Contains(ext, types);
     }
 }

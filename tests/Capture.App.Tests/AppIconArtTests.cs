@@ -38,8 +38,7 @@ public class AppIconArtTests
         // Set CAPTURE_WRITE_ICON=1 to regenerate src/Capture.App/Assets/AppIcon.ico after changing AppIconArt.
         if (Environment.GetEnvironmentVariable("CAPTURE_WRITE_ICON") == "1")
         {
-            var source = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-                "src", "Capture.App", "Assets", "AppIcon.ico"));
+            var source = TestPaths.Repo("src", "Capture.App", "Assets", "AppIcon.ico");
             File.WriteAllBytes(source, AppIconArt.Ico());
         }
         Assert.True(File.Exists(Ico), "AppIcon.ico is copied next to the tests");
@@ -66,7 +65,7 @@ public class AppIconArtTests
     [InlineData("StoreLogo.png", 50)]
     public void SharePackageLogosAreTheArt(string name, int size) => Sta.Run(() =>
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "packaging", "share", "Assets", name));
+        var path = TestPaths.Repo("packaging", "share", "Assets", name);
         // Set CAPTURE_WRITE_ICON=1 to regenerate them too.
         if (Environment.GetEnvironmentVariable("CAPTURE_WRITE_ICON") == "1")
         {

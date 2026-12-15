@@ -59,6 +59,9 @@ public sealed class TrayIcon : IDisposable
     /// icons came out blank), 32 px, which Windows scales per DPI. The badge has a white ring so it reads on
     /// both light and dark taskbars.
     /// </summary>
+    /// <summary>The badge fill: near-black, with a white ring so it reads on light and dark taskbars.</summary>
+    static readonly Color BadgeFill = Color.FromRgb(0x1F, 0x1F, 0x1F);
+
     public static System.Drawing.Icon IconFor(TrayState state)
     {
         const int size = 32;
@@ -69,7 +72,7 @@ public sealed class TrayIcon : IDisposable
             if (state != TrayState.Idle)
             {
                 var centre = new Point(24.5, 24.5);
-                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x1F, 0x1F, 0x1F)), new Pen(Brushes.White, 1.5), centre, 7, 7);
+                dc.DrawEllipse(new SolidColorBrush(BadgeFill), new Pen(Brushes.White, 1.5), centre, 7, 7);
                 var text = new FormattedText(Glyph(state), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                     new Typeface(GlyphFont()), 9, Brushes.White, 1.0);
                 dc.DrawText(text, new Point(centre.X - text.Width / 2, centre.Y - text.Height / 2));

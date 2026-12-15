@@ -1,7 +1,5 @@
 # Helpers for release.ps1, kept apart so test-release.ps1 can check them (as mac/bin/release-lib.sh).
 
-$script:Signer = 'MEEZER LLC'
-
 <#
   The version gate. The new version must be x.y.z and above the live latest-windows.json, like the Mac's
   rule. A missing live file (404) is only allowed with -FirstRelease; an unreadable one always stops,
@@ -34,7 +32,7 @@ function New-LatestJson([string]$Version, [long]$PublishedAt, [hashtable]$Assets
     } | ConvertTo-Json -Depth 3
 }
 
-<# The files whose signtool verify failed or whose signer isn't MEEZER LLC. Each result: @{ File; ExitCode; Signer }. #>
+<# The files whose signtool verify failed or whose signer isn't $script:Publisher (lib.ps1). Each result: @{ File; ExitCode; Signer }. #>
 function Get-UnsignedFiles([object[]]$Results) {
-    @($Results | Where-Object { $_.ExitCode -ne 0 -or $_.Signer -ne $script:Signer } | ForEach-Object { $_.File })
+    @($Results | Where-Object { $_.ExitCode -ne 0 -or $_.Signer -ne $script:Publisher } | ForEach-Object { $_.File })
 }

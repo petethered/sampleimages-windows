@@ -27,10 +27,17 @@ public sealed class ShareRegistration : IShareRegistration
         {
             ExternalLocationUri = new Uri(installDir),
             ForceUpdateFromAnyVersion = true,
+            // The update hook runs as Capture.exe, which carries this package's identity: without this the
+            // re-registration fails with "in use" (0x80073D02). Windows finishes it once that process exits.
+            DeferRegistrationWhenPackagesAreInUse = true,
         };
         var result = await new PackageManager().AddPackageByUriAsync(new Uri(package), options);
-        if (!result.IsRegistered) throw new InvalidOperationException($"share package not registered: {result.ErrorText}", result.ExtendedErrorCode);
-        Log.Info("share target registered");
+        if (result.ExtendedErrorCode is { } error)
+        {
+            Log.Error("share package not registered: 0x{Code}", Log.Public(error.HResult.ToString("X8")));
+            throw error;
+        }
+        Log.Info(result.IsRegistered ? "share target registered" : "share target registered once Capture quits");
     }
 
     public async Task RemoveAsync()

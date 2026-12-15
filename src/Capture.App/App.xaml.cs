@@ -100,7 +100,7 @@ public partial class App : Application
         var realtime = new RealtimeClient(api, new HttpSseTransport(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }), TimeProvider.System);
         hotkey = new GlobalHotkey(hidden);
         var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post, realtime,
-            hotkey, new SnipLauncher(), TimeProvider.System, updates: new VelopackUpdates());
+            hotkey, new SnipLauncher(), TimeProvider.System, updates: new VelopackUpdates(() => Post(Shutdown)));
         listener.Listen(hidden);
         SystemEvents.PowerModeChanged += (_, args) =>
         {
@@ -116,7 +116,14 @@ public partial class App : Application
     {
         var inbox = ShareInbox.For(root);
         shareListener = ShareHandoff.Listen(ShareHandoff.PipeName, inbox, paths => _ = model!.IngestSharedAsync(paths, inbox));
-        if (ShareInbox.Pending(inbox) is { Count: > 0 } waiting) _ = model!.IngestSharedAsync(waiting, inbox);
+        IngestWaitingShares();
+    }
+
+    /// <summary>Shares left in the inbox: at start-up, and when a share that couldn't reach the pipe launches us again.</summary>
+    void IngestWaitingShares()
+    {
+        var inbox = ShareInbox.For(root);
+        if (model is not null && ShareInbox.Pending(inbox) is { Count: > 0 } waiting) _ = model.IngestSharedAsync(waiting, inbox);
     }
 
     /// <summary>Opening Capture again (Start menu, a shortcut) shows the running copy's flyout.</summary>
@@ -125,7 +132,11 @@ public partial class App : Application
         openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal);
         var thread = new Thread(() =>
         {
-            while (openSignal.WaitOne()) Dispatcher.BeginInvoke(() => { if (flyout is { IsVisible: false }) flyout.Toggle(); });
+            while (openSignal.WaitOne()) Dispatcher.BeginInvoke(() =>
+            {
+                if (flyout is { IsVisible: false }) flyout.Toggle();
+                IngestWaitingShares();
+            });
         }) { IsBackground = true, Name = "second launch" };
         thread.Start();
     }

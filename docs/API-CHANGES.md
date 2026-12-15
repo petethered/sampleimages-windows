@@ -66,6 +66,8 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
   "arm64": { "url": "https://capture.sampleimages.com/download/windows/Capture-1.0.0-arm64-Setup.exe", "size": 75969927 } }
 ```
 
-**Copy for the page:** "Capture for Windows 10 and 11 (version 2004 or later)." Windows may show a SmartScreen warning for a new signer at first ("More info" → "Run anyway"). The page can say that plainly until the certificate builds reputation.
+**Copy for the page** (matching the Mac's "Requires macOS 14.0 or later on Apple silicon. Open the disk image and drag Capture to Applications."):
+- "Requires Windows 10 (version 2004) or later. Run the installer; Capture starts in the tray."
+- Until the certificate builds reputation: "If Windows says it protected your PC, choose More info, then Run anyway. The installer is signed by MEEZER LLC."
 
 **Status:** waiting on the first signed release (needs Pete's `az login` on the Windows PC).

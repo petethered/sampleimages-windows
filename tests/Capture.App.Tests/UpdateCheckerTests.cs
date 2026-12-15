@@ -12,16 +12,20 @@ public sealed class FakeUpdates : IUpdateSource
     public bool Fail { get; set; }
     public int Checks;
     public int Installs;
+    /// <summary>When set, checks and installs wait for it.</summary>
+    public TaskCompletionSource? Gate { get; set; }
 
     public Task<string?> NewerVersionAsync(CancellationToken ct)
     {
         Interlocked.Increment(ref Checks);
+        if (Gate is { } gate) return gate.Task.ContinueWith(_ => Fail ? throw new HttpRequestException("offline") : Newer);
         return Fail ? Task.FromException<string?>(new HttpRequestException("offline")) : Task.FromResult(Newer);
     }
 
     public Task DownloadAndRestartAsync(CancellationToken ct)
     {
         Interlocked.Increment(ref Installs);
+        if (Gate is { } gate) return gate.Task;
         return Fail ? Task.FromException(new HttpRequestException("offline")) : Task.CompletedTask;
     }
 }
@@ -82,12 +86,44 @@ public class UpdateCheckerTests
     }
 
     [Fact]
-    public async Task CheckNowFindingOneSaysNothingButSetsIt()
+    public async Task CheckNowFindingOneSaysWhereToInstall()
     {
         using var h = await AppHarness.CreateAsync(token: "tok", updates: new FakeUpdates { Newer = "1.0.1" });
         await h.Model.Updates.CheckNowAsync();
         Assert.Equal("1.0.1", h.Model.Updates.AvailableVersion);
-        Assert.Empty(h.Hud);
+        Assert.Equal("Capture 1.0.1 is available. Click the tray icon to install it.", h.Hud.LastOrDefault());
+    }
+
+    [Fact]
+    public async Task CheckNowDuringAScheduledCheckWaitsForIt()
+    {
+        var updates = new FakeUpdates { Gate = new TaskCompletionSource() };
+        using var h = await AppHarness.CreateAsync(token: "tok", updates: updates);
+        h.Model.Start();
+        h.Time.Advance(UpdateChecker.FirstCheckDelay);
+        Assert.True(await AppHarness.Eventually(() => updates.Checks == 1));
+        var now = h.Model.Updates.CheckNowAsync();
+        Assert.False(now.IsCompleted);
+        updates.Gate.SetResult();
+        await now;
+        Assert.Equal(1, updates.Checks);
+        Assert.Equal(HudMessages.UpToDate, h.Hud.LastOrDefault());
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task InstallSaysItsDownloadingAndRunsOnce()
+    {
+        var updates = new FakeUpdates { Newer = "1.0.1" };
+        using var h = await AppHarness.CreateAsync(token: "tok", updates: updates);
+        await h.Model.Updates.CheckNowAsync();
+        updates.Gate = new TaskCompletionSource();
+        var first = h.Model.Updates.InstallAsync();
+        var second = h.Model.Updates.InstallAsync();
+        Assert.Equal(HudMessages.Downloading, h.Hud.LastOrDefault());
+        updates.Gate.SetResult();
+        await Task.WhenAll(first, second);
+        Assert.Equal(1, updates.Installs);
     }
 
     [Fact]
@@ -138,6 +174,16 @@ public class UpdateCheckerTests
     }
 
     [Fact]
+    public async Task UpdateNoticeOutranksTheShortcutNotice()
+    {
+        using var h = await AppHarness.CreateAsync(token: "tok", updates: new FakeUpdates { Newer = "1.0.1" });
+        var vm = new FlyoutViewModel(h.Model, h.Queue, h.Time, () => { }, () => { }, _ => { });
+        h.Model.HotkeyNotice = "Ctrl+Shift+4 is taken by another app. Choose another shortcut in Settings.";
+        await h.Model.Updates.CheckNowAsync();
+        Assert.Equal("Capture 1.0.1 is available.", vm.Notice?.Text);
+    }
+
+    [Fact]
     public async Task SignInNoticeOutranksTheUpdate()
     {
         using var h = await AppHarness.CreateAsync(updates: new FakeUpdates { Newer = "1.0.1" });
@@ -165,5 +211,6 @@ public class UpdateCheckerTests
         var vm = new SettingsViewModel(h.Model, new FakeLoginItem(), "C:\\x", _ => { });
         Assert.Equal("You're on Capture 1.2.3. Updates work in the installed app.", vm.UpdateHint);
         Assert.False(vm.CanCheckForUpdates);
+        Assert.False(vm.CheckUpdates);
     }
 }

@@ -8,6 +8,7 @@ using Capture.Core.Inputs;
 using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
+using Capture.Core.Updates;
 
 namespace Capture.App;
 
@@ -53,7 +54,7 @@ public sealed partial class AppModel : ObservableObject
     public AppModel(AppSettings settings, ITokenStore tokens, ICaptureApi api, LocalStore store, UploadQueue queue, CaptureEngine engine,
         IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null, RealtimeClient? realtime = null,
         IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, TimeProvider? time = null, IRemoteImageFetcher? fetcher = null,
-        Capture.Core.Updates.IUpdateSource? updates = null)
+        IUpdateSource? updates = null)
     {
         this.fetcher = fetcher ?? new RemoteImageFetcher();
         this.realtime = realtime;
@@ -71,7 +72,7 @@ public sealed partial class AppModel : ObservableObject
         clipboard.Paused = settings.Paused;
         TrayState = ComputeTrayState(Paused, SignedIn, store.Records);
         engine.RecordsChanged += () => this.post(() => TrayState = ComputeTrayState(Paused, SignedIn, store.Records));
-        Updates = new UpdateChecker(updates ?? new NoUpdates(), settings, engine.Announce, this.time, this.post);
+        Updates = new UpdateChecker(updates ?? new DevBuildUpdates(), settings, engine.Announce, this.time, this.post);
     }
 
     /// <summary>Daily update checks and Install… (Settings → General, the flyout notice).</summary>
@@ -265,7 +266,7 @@ public sealed partial class AppModel : ObservableObject
     public async Task IngestSharedAsync(IReadOnlyList<string> paths, string inbox)
     {
         await IngestEntriesAsync([.. paths.Select(p => new DropEntry.File(p))], front: null);
-        ShareInbox.Remove(paths, inbox);
+        ShareInbox.Remove(inbox, paths);
     }
 
     Task IngestEntriesAsync(IReadOnlyList<DropEntry> entries, FrontApp? front) =>

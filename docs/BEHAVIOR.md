@@ -491,6 +491,7 @@ Not stored in settings:
 
 **General:**
 - Row "Startup": the toggle "Open Capture at login".
+- Row "Updates": the toggle "Check for updates automatically", the button "Check now…", and the hint "You're on Capture {version}." Sparkle checks daily; "Check now…" opens Sparkle's window. (Windows: Velopack checks daily, and "Check now…" answers in the HUD: "Capture is up to date.", "Capture {version} is available. Click the tray icon to install it." or "Couldn't check for updates. Try again later.")
 - Row "Your captures": the path, "Show in Finder", and the hint "The newest 50 are kept on this Mac; everything is on the web."
 
 ---
@@ -723,6 +724,7 @@ From top to bottom:
 2. **One notice** (accent wash background, accent `!` icon), the first that applies:
    - signed out → "Sign in to upload: captures are queued." with the button "Sign in…" (opens Settings);
    - any record held → "{held message}. The link in your inbox finishes it.", i.e. "Verify your email to upload. The link in your inbox finishes it." (no button);
+   - an update was found → "Capture {version} is available." with the button "Install…" (Windows: the HUD says "Downloading the update. Capture restarts when it's ready.", then Capture quits and restarts into it);
    - the shortcut couldn't be registered → "⌃⇧4 is taken by another app. Choose another shortcut in Settings." with the button "Settings…".
 3. **Empty state** (when there are no results), centred, secondary colour:
    - with no search: "Nothing captured yet. Take a screenshot or copy an image.";

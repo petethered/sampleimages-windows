@@ -32,6 +32,8 @@ public static class HudMessages
     public const string UpToDate = "Capture is up to date.";
     public const string UpdateCheckFailed = "Couldn't check for updates. Try again later.";
     public const string UpdateInstallFailed = "Couldn't install the update. Try again later.";
+    public const string Downloading = "Downloading the update. Capture restarts when it's ready.";
+    public static string UpdateAvailable(string version) => $"Capture {version} is available. Click the tray icon to install it.";
 
     public static string LinksCopied(int n) => n == 1 ? LinkCopied : $"✓ {n} links copied";
 }

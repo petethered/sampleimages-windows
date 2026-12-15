@@ -44,8 +44,10 @@ function Find-SigningDlib {
         } | Select-Object -First 1
 }
 
-# Who signed a file: the signing certificate's common name (MEEZER LLC), or '' when it isn't validly signed.
-# (signtool's "Issued to" lines list the whole chain, root first.)
+# The signer every release file must carry.
+$script:Publisher = 'MEEZER LLC'
+
+# Who signed a file: the signing certificate's common name, or '' when it isn't validly signed.
 function Get-Signer([string]$Path) {
     $sig = Get-AuthenticodeSignature -LiteralPath $Path
     if ($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate) { return '' }

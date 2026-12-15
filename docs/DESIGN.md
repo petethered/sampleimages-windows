@@ -55,9 +55,9 @@ The flyout opens above the tray icon, positioned by the work area (the taskbar c
 - **Contents:** each tab holds what the Mac's tab holds (BEHAVIOR.md, Settings).
   - Capture: the master switch "Screenshots and copied images", the Screenshots folder (Auto / On / Off), ignored apps, browser addresses.
   - Shortcut: the recorder, and what Ctrl+Shift+4 copies (Link / Share link / AI paste).
-  - General: "Open Capture at login", where the data lives (`%LOCALAPPDATA%\Capture`, selectable), the version.
+  - General: "Open Capture at login"; Updates ("Check for updates automatically", "Check now…", and the hint "You're on Capture {version}."); where the data lives (`%LOCALAPPDATA%\Capture`, selectable). In a development build the update controls are off, and the hint adds "Updates work in the installed app."
 - **Windows additions:**
-  - General: installed OCR languages, and "Check for updates" (Phase 5).
+  - General: installed OCR languages.
   - Capture: a hint to pin the tray icon.
 
 ## Icons

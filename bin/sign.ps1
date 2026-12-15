@@ -46,7 +46,7 @@ foreach ($file in $Files) {
     & $signtool.FullName verify /pa /v $path *> $null
     $verified = $LASTEXITCODE -eq 0
     $signer = Get-Signer $path
-    if ($verified -and $signer -eq 'MEEZER LLC') { Write-Ok "$file signed and verified (signer: $signer)"; Add-Note "signed: $file ($signer)" }
+    if ($verified -and $signer -eq $script:Publisher) { Write-Ok "$file signed and verified (signer: $signer)"; Add-Note "signed: $file ($signer)" }
     else { Write-Fail "$file signed but didn't verify"; $failed++ }
 }
 
