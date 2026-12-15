@@ -1,6 +1,6 @@
-# API changes the Windows app needs
+# API and hosting changes the Windows app needs
 
-For Pete's Mac session, which has the server access and the integration-test setup. The Windows session doesn't edit `api/` or `web/` (windows/CLAUDE.md, "No server access"). Both changes are small, and the Windows app works without them, with the stopgaps listed.
+For Pete's Mac session, which has the server access and the integration-test setup. The Windows session doesn't edit `api/` or `web/` (windows/CLAUDE.md, "No server access"). Items 1 and 2 are API changes (both live). Item 3 is hosting for Windows releases and the download page (Phase 5).
 
 Make them in `api/` and `web/` with the usual rules (bound `?` SQL in `$query`, `bin/check.sh --remote`, `bin/deploy.sh`), then tell the Windows session they're live.
 
@@ -34,3 +34,38 @@ Make them in `api/` and `web/` with the usual rules (bound `?` SQL in `$query`, 
 **Tests:** integration tests for `platform: "windows"` stored and listed, a missing platform listed as `mac`, a blank name with `windows` stored as "Windows PC", and a bad value → 400.
 
 **Stopgap until it's live:** the Windows app sends the name `Windows · <machine name>` (cut to 100 UTF-8 bytes), so the device reads correctly on the web today. It starts sending `"platform": "windows"` once this ships. The server ignores unknown fields until then, so sending it early would also be harmless.
+
+## 3. Windows releases on capture.sampleimages.com (Phase 5)
+
+**Why:** `windows\bin\release.ps1` builds a signed release for x64 and ARM64 on the Windows PC, which has no server access. It hands the release to the Mac session as a GitHub release, `windows-v<version>`, on the private repo. The Mac session puts it on the server, as `mac/bin/release.sh` does for the dmg.
+
+**What a release holds** (all in the GitHub release; `<v>` is the version, for example `1.0.0`):
+
+| File | Goes to | Cache |
+|---|---|---|
+| `Capture-<v>-x64-Setup.exe`, `Capture-<v>-arm64-Setup.exe` | `/download/windows/` | for good (names are versioned) |
+| `com.meezer.capturesampleimages-<v>-win-<arch>-full.nupkg` (and `-delta.nupkg` from the second release on) | `/download/windows/` | for good |
+| `releases.win-x64.json`, `releases.win-arm64.json`, `RELEASES-win-x64`, `RELEASES-win-arm64`, `assets.win-x64.json`, `assets.win-arm64.json` | `/download/windows/` | no-cache (the update feed) |
+| `latest-windows.json` | `/download/` (beside the Mac's `latest.json`) | no-cache |
+
+Installed copies check `https://capture.sampleimages.com/download/windows/` once a day (Velopack, channel `win-x64` or `win-arm64`), so the feed files must be served exactly as named. The files are uploaded as they are: nothing is signed or changed on the Mac.
+
+**Change (Mac session):**
+- **A publish script** (for example `web/bin/publish-windows.sh <version>`), built on the Mac's release rules:
+  1. `gh release download windows-v<version>` into a temp folder.
+  2. Check that `latest-windows.json`'s version is `<version>`, and above the live one unless the live file is missing.
+  3. Upload the installers and `.nupkg` files first, and check each answers 200 with its size.
+  4. Then upload the feed files, and only then `latest-windows.json`.
+  5. Probe the live feed and `latest-windows.json`, and end with the SUMMARY block.
+- **`web/public/.htaccess`:** add the cache rules in the table to `/download/windows/`. The feed files and `latest-windows.json` get no-cache, and the installers and packages are cached for good. `web/bin/deploy.sh` must keep leaving `download/` alone.
+- **The download page** reads `latest-windows.json` as well as `latest.json`. It offers the installer for the visitor's OS: Windows on ARM gets the arm64 one, other Windows PCs x64, and both are listed. Its shape:
+
+```json
+{ "version": "1.0.0", "publishedAt": 1797400000,
+  "x64":   { "url": "https://capture.sampleimages.com/download/windows/Capture-1.0.0-x64-Setup.exe",   "size": 82671700 },
+  "arm64": { "url": "https://capture.sampleimages.com/download/windows/Capture-1.0.0-arm64-Setup.exe", "size": 75969927 } }
+```
+
+**Copy for the page:** "Capture for Windows 10 and 11 (version 2004 or later)." Windows may show a SmartScreen warning for a new signer at first ("More info" → "Run anyway"). The page can say that plainly until the certificate builds reputation.
+
+**Status:** waiting on the first signed release (needs Pete's `az login` on the Windows PC).
