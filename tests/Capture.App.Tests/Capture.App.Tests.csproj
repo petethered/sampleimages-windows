@@ -3,6 +3,8 @@
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- xUnit1051 (pass TestContext cancellation) is noise for these short tests. -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
