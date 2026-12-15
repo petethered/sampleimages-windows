@@ -236,7 +236,9 @@ public sealed class CaptureEngine
     public async Task RecordDidChangeAsync(CaptureRecord record)
     {
         RecordsChanged?.Invoke();
-        await SettleDropBatchesAsync();
+        bool inBatch;
+        lock (gate) inBatch = dropBatches.Values.Any(b => b.Ids.Contains(record.Id));
+        if (inBatch) await SettleDropBatchesAsync();
         if (record.Status == CaptureStatus.Uploaded && record.Remote is { } uploaded) await DropRemoteCopiesAsync(uploaded.PublicId, record.Id);
         if (record.CopyUrlWhenUploadedBy is not { } deadline) return;
         switch (record.Status)
@@ -393,7 +395,14 @@ public sealed class CaptureEngine
         lock (gate)
         {
             dropBatches[batchId] = new DropBatch(ids, time.GetUtcNow() + HotkeyCopyWindow);
-            dropTimers.Add(time.CreateTimer(_ => ExpireDropBatches(), null, HotkeyCopyWindow + TimeSpan.FromMilliseconds(1), Timeout.InfiniteTimeSpan));
+            ITimer? timer = null;
+            timer = time.CreateTimer(_ =>
+            {
+                lock (gate) { dropTimers.Remove(timer!); }
+                timer?.Dispose();
+                ExpireDropBatches();
+            }, null, HotkeyCopyWindow + TimeSpan.FromMilliseconds(1), Timeout.InfiniteTimeSpan);
+            dropTimers.Add(timer);
         }
         await SettleDropBatchesAsync();
         bool waiting;
@@ -439,7 +448,8 @@ public sealed class CaptureEngine
                 // Another settle may have acted on this batch meanwhile.
                 if (!dropBatches.ContainsKey(batchId)) continue;
                 if (held || remaining.Count == 0 || remaining.All(r => r.Status == CaptureStatus.Uploaded)) dropBatches.Remove(batchId);
-                else dropBatches[batchId] = batch with { Ids = [.. remaining.Select(r => r.Id)] };
+                // Keep only members still in the batch now: another settle may have dropped some meanwhile.
+                else dropBatches[batchId] = batch with { Ids = [.. remaining.Select(r => r.Id).Where(dropBatches[batchId].Ids.Contains)] };
             }
             if (held)
             {

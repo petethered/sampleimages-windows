@@ -29,7 +29,12 @@ public partial class Flyout : Window
         Deactivated += (_, _) => OnDeactivated();
         DragEnter += OnDragOver;
         DragOver += OnDragOver;
-        DragLeave += (_, _) => DropOverlay.Visibility = Visibility.Collapsed;
+        // DragLeave also fires when moving between child elements: hide only when the pointer has left.
+        DragLeave += (_, e) =>
+        {
+            var p = e.GetPosition(this);
+            if (p.X <= 0 || p.Y <= 0 || p.X >= ActualWidth || p.Y >= ActualHeight) DropOverlay.Visibility = Visibility.Collapsed;
+        };
         Drop += OnDrop;
         PreviewKeyDown += OnKey;
         // Content can change while open (a new capture): keep it inside the work area.
@@ -122,8 +127,8 @@ public partial class Flyout : Window
         buttonWatch.Start();
     }
 
-    /// <summary>The primary button, which is the right one when the user swapped them.</summary>
-    static bool ButtonDown() => (Native.GetAsyncKeyState(Native.GetSystemMetrics(23) != 0 ? 0x02 : 0x01) & 0x8000) != 0;
+    /// <summary>Either mouse button: Explorer also drags with the right one (Copy here / Move here).</summary>
+    static bool ButtonDown() => ((Native.GetAsyncKeyState(0x01) | Native.GetAsyncKeyState(0x02)) & 0x8000) != 0;
 
     void HideNow()
     {

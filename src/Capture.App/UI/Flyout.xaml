@@ -260,8 +260,6 @@
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{StaticResource Accent}" Text="&#xE898;" />
                     <TextBlock HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="{StaticResource TitleSize}" FontWeight="SemiBold" Text="Drop here to upload" />
-                    <TextBlock HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="{StaticResource MetaSize}" Foreground="{DynamicResource TextSecondary}"
-                               Text="The links are copied once they're up." />
                 </StackPanel>
             </Border>
         </Grid>

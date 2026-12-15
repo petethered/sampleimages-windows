@@ -9,7 +9,7 @@
   - `RemoteImageFetcher` (HttpClient, with the connection pinned to the checked IP through `SocketsHttpHandler.ConnectCallback`, as BEHAVIOR §14.4 suggests);
   - `DropLoader` (downloads in drop order);
   - the engine's `IngestDroppedAsync` with drop batches.
-- Reading a Windows drag goes in Capture.App behind a neutral snapshot. `DropReader` (Core) turns a `DropSnapshot` into `DropItem`s, and `Platform/DropDataReader` reads the WPF `IDataObject` into that snapshot.
+- Reading a Windows drag goes in Capture.App behind a neutral snapshot. `DropReader` (Core) turns a list of `DropEntry` into `DropItem`s, and `Platform/DropDataReader` reads the WPF `IDataObject` into those entries (text alone isn't read, as on the Mac).
 - Windows has no file promises. Browsers offer virtual files (`FileGroupDescriptorW` + `FileContents`), which are read during the drop, so they become image items at once.
 
 **Tech Stack:** .NET 10, WPF drag and drop, `SocketsHttpHandler.ConnectCallback`, and xUnit v3.

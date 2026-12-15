@@ -78,6 +78,8 @@ public sealed partial class RemoteImageFetcher : IRemoteImageFetcher
             }
         }
         catch (RemoteImageFetchException) { throw; }
+        // A connection refused by the pin check arrives wrapped by HttpClient.
+        catch (HttpRequestException e) when (e.InnerException is RemoteImageFetchException refused) { throw refused; }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or SocketException)
         {
             if (ct.IsCancellationRequested) throw;

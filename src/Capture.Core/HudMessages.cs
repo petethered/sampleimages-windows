@@ -23,6 +23,8 @@ public static class HudMessages
     public const string DropUploadingSeveral = "Uploading… the links will be copied when they're done";
     public const string OnlyImages = "Only images can be uploaded";
     public const string DownloadFailed = "Couldn't download that image";
+    /// <summary>Not a Mac string: a drop that failed in a way the rules above don't cover.</summary>
+    public const string DropFailed = "Couldn't read what was dropped. Try again.";
     /// <summary>Not a Mac string: Windows clipboard writes can fail while another app holds it.</summary>
     public const string CopyFailed = "Couldn't copy: another app is using the clipboard. Try again.";
     public const string SignedOut = "Signed out. Sign in again to upload.";

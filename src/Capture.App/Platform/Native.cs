@@ -5,6 +5,11 @@ namespace Capture.App.Platform;
 /// <summary>The Win32 calls the platform adapters make.</summary>
 internal static partial class Native
 {
+    // --- OLE ---
+    /// <summary>STGMEDIUM holds an object reference, which source-generated marshalling can't take.</summary>
+    [DllImport("ole32.dll")]
+    internal static extern void ReleaseStgMedium(ref System.Runtime.InteropServices.ComTypes.STGMEDIUM medium);
+
     // --- Mouse ---
     [LibraryImport("user32.dll")]
     internal static partial short GetAsyncKeyState(int virtualKey);

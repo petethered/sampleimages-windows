@@ -256,11 +256,18 @@ public sealed partial class AppModel : ObservableObject
         {
             try
             {
-                var (items, skipped) = DropReader.Items(entries);
+                // Bitmaps are converted here rather than during the drop, which runs on the UI thread.
+                var ready = entries.Select(e => e is DropEntry.Bitmap b && WicImageNormalizer.DibToPng(b.Dib) is { Length: > 0 } png
+                    ? new DropEntry.ImageData(png, b.SourceUrl) : e).ToList();
+                var (items, skipped) = DropReader.Items(ready);
                 var (images, moreSkipped, failed) = await DropLoader.LoadAsync(items, fetcher);
                 await engine.IngestDroppedAsync(images, skipped + moreSkipped, failed, front);
             }
-            catch (Exception e) { Log.Error("drop failed: {E}", e); }
+            catch (Exception e)
+            {
+                Log.Error("drop failed: {E}", e);
+                engine.Announce(HudMessages.DropFailed);
+            }
         });
     }
 

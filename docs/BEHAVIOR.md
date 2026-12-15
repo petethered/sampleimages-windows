@@ -610,7 +610,7 @@ For each dragged item, in order, the **first** rule that applies:
 
 1. **A file** → if it's an image file (not a folder), read its bytes, `filename` = its name. Never modify it (`neverModifiesTheSourceFile`). A non-image file → skipped.
 2. **Image data** (PNG, TIFF, JPEG, HEIC) → those bytes, with `sourceURL` = the item's http(s) address if it has one.
-3. **A file promise** (Chrome) → it must be taken up during the drop. Its files go into a fresh temp folder (`%TEMP%\CaptureDrops\<uuid>`); wait up to **30 s**; judge each file by its **bytes**, not its name (`promisedImageWithoutAnExtensionIsKept`); delete the folder afterwards. A timeout counts as a failed download.
+3. **A file promise** (Chrome on the Mac) → it must be taken up during the drop. Its files go into a fresh temp folder; wait up to **30 s**; judge each file by its **bytes**, not its name (`promisedImageWithoutAnExtensionIsKept`); delete the folder afterwards. A timeout counts as a failed download. **Windows** has no promises: a browser drags an image as a *virtual file* (`FileGroupDescriptorW` + `FileContents`, read at index 0 during the drop), judged by its bytes the same way (`VirtualImageWithoutAnExtensionIsKept`).
 4. **An address:**
    - `data:image/…;base64,…` → decoded;
    - `http`/`https` → downloaded by `RemoteImageFetcher`, with `filename` = the last path segment (none if empty or `/`) and `sourceURL` = the address.

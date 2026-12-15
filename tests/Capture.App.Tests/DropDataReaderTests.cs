@@ -71,4 +71,21 @@ public class DropDataReaderTests
         Assert.False(DropDataReader.MightAccept(text));
         Assert.Empty(DropDataReader.Read(text));
     });
+
+    [Fact]
+    public void NarrowAddressIsReadAsLatin1() => Sta.Run(() =>
+    {
+        var data = new DataObject();
+        data.SetData("UniformResourceLocator", new MemoryStream([.. "https://img.example.com/caf"u8, 0xE9, 0]));
+        Assert.Equal([new DropEntry.Address("https://img.example.com/café")], DropDataReader.Read(data));
+    });
+
+    [Fact]
+    public void BitmapIsHandedOverUnconverted() => Sta.Run(() =>
+    {
+        // Converting can take a while: it happens after the drop, off the UI thread.
+        var data = new DataObject();
+        data.SetData(DataFormats.Dib, new MemoryStream([1, 2, 3]));
+        Assert.Equal([1, 2, 3], Assert.IsType<DropEntry.Bitmap>(Assert.Single(DropDataReader.Read(data))).Dib);
+    });
 }

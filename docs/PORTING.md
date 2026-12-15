@@ -22,7 +22,7 @@ About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` a
 | `Realtime/RealtimeClient.swift` (reconnect rules, `URLSessionSSETransport`) | `Realtime/RealtimeClient.cs`, with the transport behind `ISseTransport`; `Realtime/HttpSseTransport.cs` (90 s idle timeout) | `RealtimeClientTests`, `HttpSseTransportTests` |
 | `Inputs/PasteboardFilter.swift` (decision logic) | `Inputs/ClipboardFilter.cs`, which takes a neutral `ClipboardSnapshot` (formats present, owner process, markers) | `PasteboardFilterTests` |
 | `Inputs/RemoteImageFetcher.swift` (rules) | `Inputs/RemoteImageFetcher.cs`: the same `IsPublicIp` ranges and vectors as the Mac and the API | `RemoteImageFetcherTests` |
-| `Inputs/DropReader.swift` / `DropLoader.swift` (decisions) | `Inputs/DropReader.cs` / `DropLoader.cs` (Phase 6) | `DropReaderTests`, `DropLoaderTests`, `DropIngestTests` |
+| `Inputs/DropReader.swift` / `DropLoader.swift` (decisions) | `Inputs/Drops.cs` (`DropReader`, `DropLoader`, `DropEntry`, `DropItem`); the WPF data object is read by `Platform/DropDataReader.cs` | `DropTests.cs` (`DropReaderTests`, `DropLoaderTests`, `DropIngestTests`), `DropDataReaderTests` |
 | `Hotkey/KeyCombo.swift` | `Hotkey/KeyCombo.cs` (modifiers + virtual key; display text "Ctrl+Shift+4") | `KeyComboTests` |
 | `Settings/AppSettings.swift` | `Settings/AppSettings.cs` (JSON file instead of UserDefaults; same keys and defaults) | `AppSettingsTests` |
 | `CaptureEngine.swift` | `CaptureEngine.cs`: the orchestration, against interfaces | `CaptureEngineTests`, `RemoteSyncTests` |

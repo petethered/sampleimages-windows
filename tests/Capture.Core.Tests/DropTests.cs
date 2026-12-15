@@ -89,6 +89,23 @@ public sealed class DropReaderTests : IDisposable
     }
 
     [Fact]
+    public void OversizedFileIsSkipped()
+    {
+        var (items, skipped) = DropReader.Items([new DropEntry.File(File("big.png", new byte[64])), new DropEntry.File(File("ok.png", Png))], maxFileBytes: 32);
+        Assert.Equal(1, skipped);
+        Assert.Equal("ok.png", Assert.IsType<DropItem.Image>(Assert.Single(items)).Value.Filename);
+    }
+
+    [Fact]
+    public void HugeDataURLIsSkipped()
+    {
+        var huge = "data:image/png;base64," + new string('A', DropReader.MaxDataUrlLength + 4);
+        var (items, skipped) = DropReader.Items([new DropEntry.Address(huge)]);
+        Assert.Empty(items);
+        Assert.Equal(1, skipped);
+    }
+
+    [Fact]
     public void NeverModifiesTheSourceFile()
     {
         var path = File("keep.png", Png);
@@ -129,6 +146,22 @@ public class DropLoaderTests
         var (images, skipped, failed) = await DropLoader.LoadAsync([new DropItem.Remote(new Uri("https://img.example.com/gone.png"))], new FakeFetcher([]));
         Assert.Empty(images);
         Assert.Equal((0, 1), (skipped, failed));
+    }
+
+    [Fact]
+    public async Task OneBrokenItemDoesNotLoseTheDrop()
+    {
+        // A fetcher failing in an unexpected way counts as a failed download; the rest still upload.
+        var local = new DroppedImage(Png, "a.png", null);
+        var (images, skipped, failed) = await DropLoader.LoadAsync([new DropItem.Remote(new Uri("https://img.example.com/x.png")), new DropItem.Image(local)],
+            new ThrowingFetcher());
+        Assert.Equal("a.png", Assert.Single(images).Filename);
+        Assert.Equal((0, 1), (skipped, failed));
+    }
+
+    sealed class ThrowingFetcher : IRemoteImageFetcher
+    {
+        public Task<byte[]> FetchAsync(Uri url, CancellationToken ct = default) => throw new UriFormatException("bad redirect");
     }
 
     [Fact]
