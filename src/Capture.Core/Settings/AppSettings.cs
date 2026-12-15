@@ -1,0 +1,113 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Capture.Core.Hotkey;
+
+namespace Capture.Core.Settings;
+
+/// <summary>What Ctrl+Shift+4 puts on the clipboard once its upload succeeds.</summary>
+public enum HotkeyCopies { DefaultLink, ShareLink, AiPaste }
+
+/// <summary>Whether the Screenshots folder is watched. Auto watches whenever the folder exists.</summary>
+public enum FolderWatchMode { Auto, On, Off }
+
+public enum SettingsTab { Account, Capture, Shortcut, General }
+
+/// <summary>
+/// The app's settings in <c>settings.json</c>, with the Mac's keys and values. Every change is
+/// saved at once (atomically). A key that's missing or unreadable falls back to its default.
+/// </summary>
+public sealed class AppSettings
+{
+    public static Uri DefaultApiBase { get; } = new("https://api.sampleimages.com");
+    public static Uri WebBase { get; } = new("https://capture.sampleimages.com");
+
+    /// <summary>Process names (no ".exe", any case) of password managers and credential prompts.</summary>
+    public static IReadOnlyList<string> DefaultExcludedApps { get; } =
+        ["1Password", "Bitwarden", "KeePass", "KeePassXC", "Dashlane", "Enpass", "NordPass", "RoboForm", "CredentialUIBroker"];
+
+    static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    readonly string path;
+    bool paused;
+    HotkeyCopies copies = HotkeyCopies.DefaultLink;
+    FolderWatchMode folderWatch = FolderWatchMode.Auto;
+    IReadOnlyList<string> excluded = DefaultExcludedApps;
+    KeyCombo? hotkey = KeyCombo.Default;
+    SettingsTab tab = SettingsTab.Account;
+
+    AppSettings(string path) => this.path = path;
+
+    /// <summary>For development only: the <c>apiBase</c> key, read at launch, with no UI.</summary>
+    public Uri ApiBase { get; private init; } = DefaultApiBase;
+
+    public bool Paused { get => paused; set { paused = value; Save(); } }
+    public HotkeyCopies ControlShift4Copies { get => copies; set { copies = value; Save(); } }
+    public FolderWatchMode FolderWatch { get => folderWatch; set { folderWatch = value; Save(); } }
+    /// <summary>Apps never captured from while in front. The key keeps the Mac's name; it holds process names.</summary>
+    public IReadOnlyList<string> ExcludedBundleIDs { get => excluded; set { excluded = [.. value]; Save(); } }
+    /// <summary>The global shortcut; null when the user turned it off (stored as "").</summary>
+    public KeyCombo? Hotkey { get => hotkey; set { hotkey = value; Save(); } }
+    public SettingsTab SettingsTab { get => tab; set { tab = value; Save(); } }
+
+    public static AppSettings Load(string path)
+    {
+        JsonObject? json = null;
+        try { if (File.Exists(path)) json = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
+        catch (Exception e) when (e is JsonException or IOException) { Log.Warn("settings unreadable: {E}", e); }
+
+        var s = new AppSettings(path) { ApiBase = ReadUri(json, "apiBase") ?? DefaultApiBase };
+        if (json is null) return s;
+        s.paused = Read<bool?>(json, "paused") ?? false;
+        s.copies = ReadEnum(json, "controlShift4Copies", HotkeyCopies.DefaultLink);
+        s.folderWatch = ReadEnum(json, "folderWatch", FolderWatchMode.Auto);
+        s.excluded = Read<string[]>(json, "excludedBundleIDs") ?? DefaultExcludedApps;
+        s.tab = ReadEnum(json, "settingsTab", SettingsTab.Account);
+        s.hotkey = json["hotkey"] switch
+        {
+            null => KeyCombo.Default,
+            JsonValue v when v.TryGetValue<string>(out var str) && str.Length == 0 => null,
+            _ => Read<KeyCombo?>(json, "hotkey") ?? KeyCombo.Default,
+        };
+        return s;
+    }
+
+    public void Save()
+    {
+        var json = new JsonObject
+        {
+            ["paused"] = paused,
+            ["controlShift4Copies"] = Camel(copies),
+            ["folderWatch"] = Camel(folderWatch),
+            ["excludedBundleIDs"] = new JsonArray([.. excluded.Select(x => (JsonNode?)x)]),
+            ["hotkey"] = hotkey is { } k ? JsonSerializer.SerializeToNode(k) : "",
+            ["settingsTab"] = Camel(tab),
+        };
+        if (ApiBase != DefaultApiBase) json["apiBase"] = ApiBase.ToString();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, json.ToJsonString(Indented));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (IOException e) { Log.Error("settings not saved: {E}", e); }
+    }
+
+    static string Camel<T>(T value) where T : struct, Enum
+    {
+        var name = value.ToString();
+        return char.ToLowerInvariant(name[0]) + name[1..];
+    }
+
+    static T ReadEnum<T>(JsonObject json, string key, T fallback) where T : struct, Enum =>
+        Read<string>(json, key) is { } s && Enum.TryParse<T>(s, ignoreCase: true, out var v) && Enum.IsDefined(v) ? v : fallback;
+
+    static T? Read<T>(JsonObject json, string key)
+    {
+        try { return json[key] is { } node ? node.Deserialize<T>() : default; }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return default; }
+    }
+
+    static Uri? ReadUri(JsonObject? json, string key) =>
+        json is not null && Read<string>(json, key) is { } s && Uri.TryCreate(s, UriKind.Absolute, out var uri) ? uri : null;
+}

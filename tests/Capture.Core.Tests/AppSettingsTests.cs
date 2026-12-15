@@ -1,0 +1,86 @@
+using Capture.Core.Hotkey;
+using Capture.Core.Settings;
+
+namespace Capture.Core.Tests;
+
+public sealed class AppSettingsTests : IDisposable
+{
+    readonly string dir = Directory.CreateTempSubdirectory("capture-settings-").FullName;
+    string FreshPath() => Path.Combine(dir, $"settings-{Guid.NewGuid():N}.json");
+    public void Dispose() => Directory.Delete(dir, recursive: true);
+
+    [Fact]
+    public void DefaultsAreSpecValues()
+    {
+        var s = AppSettings.Load(FreshPath());
+        Assert.Equal(new Uri("https://api.sampleimages.com"), s.ApiBase);
+        Assert.Equal(new Uri("https://capture.sampleimages.com"), AppSettings.WebBase);
+        Assert.False(s.Paused);
+        Assert.Equal(HotkeyCopies.DefaultLink, s.ControlShift4Copies);
+        Assert.Equal(FolderWatchMode.Auto, s.FolderWatch);
+        Assert.Equal(SettingsTab.Account, s.SettingsTab);
+        Assert.Equal(
+            ["1Password", "Bitwarden", "KeePass", "KeePassXC", "Dashlane", "Enpass", "NordPass", "RoboForm", "CredentialUIBroker"],
+            s.ExcludedBundleIDs);
+    }
+
+    [Fact]
+    public void RoundTrips()
+    {
+        var path = FreshPath();
+        var s = AppSettings.Load(path);
+        s.Paused = true;
+        s.ControlShift4Copies = HotkeyCopies.AiPaste;
+        s.FolderWatch = FolderWatchMode.Off;
+        s.ExcludedBundleIDs = ["Vault"];
+        s.SettingsTab = SettingsTab.General;
+
+        var reloaded = AppSettings.Load(path);
+        Assert.True(reloaded.Paused);
+        Assert.Equal(HotkeyCopies.AiPaste, reloaded.ControlShift4Copies);
+        Assert.Equal(FolderWatchMode.Off, reloaded.FolderWatch);
+        Assert.Equal(["Vault"], reloaded.ExcludedBundleIDs);
+        Assert.Equal(SettingsTab.General, reloaded.SettingsTab);
+    }
+
+    [Fact]
+    public void ApiBaseOverride()
+    {
+        var path = FreshPath();
+        File.WriteAllText(path, """{"apiBase":"http://localhost:8011"}""");
+        Assert.Equal(new Uri("http://localhost:8011"), AppSettings.Load(path).ApiBase);
+    }
+
+    [Fact]
+    public void StoredWithTheMacsKeysAndValues()
+    {
+        var path = FreshPath();
+        var s = AppSettings.Load(path);
+        s.ControlShift4Copies = HotkeyCopies.ShareLink;
+        var json = File.ReadAllText(path);
+        Assert.Contains("\"controlShift4Copies\": \"shareLink\"", json);
+        Assert.Contains("\"folderWatch\": \"auto\"", json);
+        Assert.Contains("\"excludedBundleIDs\"", json);
+    }
+
+    [Fact]
+    public void UnreadableFileGivesDefaults()
+    {
+        var path = FreshPath();
+        File.WriteAllText(path, "{not json");
+        var s = AppSettings.Load(path);
+        Assert.False(s.Paused);
+        Assert.Equal(KeyCombo.Default, s.Hotkey);
+    }
+
+    [Fact]
+    public void UnknownValuesFallBackPerKey()
+    {
+        var path = FreshPath();
+        File.WriteAllText(path, """{"paused":true,"folderWatch":"sometimes","controlShift4Copies":7}""");
+        var s = AppSettings.Load(path);
+        Assert.True(s.Paused);
+        Assert.Equal(FolderWatchMode.Auto, s.FolderWatch);
+        Assert.Equal(HotkeyCopies.DefaultLink, s.ControlShift4Copies);
+    }
+}
