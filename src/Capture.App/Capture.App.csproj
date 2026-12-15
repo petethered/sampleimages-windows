@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="H.NotifyIcon.Wpf" />
     <!-- WPF drops System.IO from implicit usings (Path clashes with Shapes.Path). -->
     <Using Include="System.IO" />
   </ItemGroup>

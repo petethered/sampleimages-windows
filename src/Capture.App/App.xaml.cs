@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using Capture.App.Platform;
+using Capture.App.UI;
 using Capture.Core;
 using Capture.Core.Api;
 using Capture.Core.Image;
@@ -19,6 +20,8 @@ public partial class App : Application
     Mutex? instance;
     HiddenWindow? hidden;
     AppModel? model;
+    TrayIcon? tray;
+    Hud? hud;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -38,7 +41,11 @@ public partial class App : Application
 
         try
         {
+            Theme.Apply(this);
             model = await BuildAsync(root);
+            hud = new Hud();
+            model.Engine.HudRequested += message => Post(() => hud.Show(message));
+            tray = new TrayIcon(model, open: OpenFlyout, settings: OpenSettings, quit: Shutdown);
             model.Start();
         }
         catch (Exception ex)
@@ -73,6 +80,10 @@ public partial class App : Application
         return appModel;
     }
 
+    void OpenFlyout() => Log.Info("flyout: Task 16");
+
+    void OpenSettings() => Log.Info("settings: Task 17");
+
     /// <summary>Runs a state change on the UI thread.</summary>
     void Post(Action action)
     {
@@ -89,6 +100,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         try { model?.StopAsync().Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
+        tray?.Dispose();
+        hud?.Close();
         hidden?.Dispose();
         instance?.Dispose();
         Log.Info("Capture stopped");

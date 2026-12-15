@@ -58,13 +58,20 @@ public static class Log
     {
         null => "null",
         PublicValue p => Convert.ToString(p.Value, CultureInfo.InvariantCulture) ?? "null",
-        Exception e => e.GetType().Name,
+        Exception e => Describe(e),
         Type t => t.Name,
         bool or Enum => value.ToString()!,
         sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal or TimeSpan
             => Convert.ToString(value, CultureInfo.InvariantCulture)!,
         _ => Private,
     };
+
+    /// <summary>The type, and the method that threw it (method names hold no user data; messages can).</summary>
+    static string Describe(Exception e)
+    {
+        var method = new System.Diagnostics.StackTrace(e, fNeedFileInfo: false).GetFrame(0)?.GetMethod();
+        return method?.DeclaringType is { } type ? $"{e.GetType().Name} at {type.Name}.{method.Name}" : e.GetType().Name;
+    }
 
     sealed class NullSink : ILogSink
     {

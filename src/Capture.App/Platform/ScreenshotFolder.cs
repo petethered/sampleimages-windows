@@ -143,6 +143,13 @@ public sealed partial class ScreenshotFolder : IScreenshotFolder, IDisposable
             {
                 var info = new FileInfo(file);
                 if (!info.Exists) { pending.Remove(file); continue; }
+                // It may have been hidden after it was created: check again before handing it on.
+                if ((info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)
+                {
+                    pending.Remove(file);
+                    seen.Add(file);
+                    continue;
+                }
                 if (info.Length != state.Size) { pending[file] = (info.Length, 0); continue; }
                 if (state.Stable + 1 >= 2)
                 {

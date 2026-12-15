@@ -16,6 +16,15 @@ public class LogTests
             Log.Render("failed: {E}", [new HttpRequestException("https://secret.example/a?t=token")]));
 
     [Fact]
+    public void ThrownExceptionsNameWhereTheyWereThrown()
+    {
+        try { Thrower(); }
+        catch (InvalidOperationException e) { Assert.Equal("InvalidOperationException at LogTests.Thrower", Log.Render("{E}", [e])); }
+    }
+
+    static void Thrower() => throw new InvalidOperationException("C:\\Users\\secret\\path");
+
+    [Fact]
     public void BoolsEnumsAndNullShow() =>
         Assert.Equal("True Friday null", Log.Render("{B} {D} {N}", [true, DayOfWeek.Friday, null]));
 
