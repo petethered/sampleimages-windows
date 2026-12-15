@@ -51,18 +51,23 @@ Push-Location $win
 dotnet @testArgs *> $testLog
 $code = $LASTEXITCODE
 Pop-Location
+# CI runners keep the test output in colour: strip the escape codes before reading the totals.
+$plain = (Get-Content $testLog) -replace "`e\[[0-9;]*m", ''
 $count = @{}
 foreach ($k in 'total', 'succeeded', 'failed', 'skipped') {
-    $m = Select-String -Path $testLog -Pattern "^\s+${k}: (\d+)" | Select-Object -Last 1
+    $m = $plain | Select-String -Pattern "^\s+${k}: (\d+)" | Select-Object -Last 1
     $count[$k] = if ($m) { [int]$m.Matches[0].Groups[1].Value } else { 0 }
 }
 $line = "$($count.succeeded) passed, $($count.failed) failed, $($count.skipped) skipped (of $($count.total))"
-if ($code -ne 0 -or $count.failed -gt 0) { Write-Fail "tests: $line" } elseif ($count.total -eq 0) { Write-Warn 'tests: none ran' } else { Write-Ok "tests: $line" }
+if ($code -ne 0 -or $count.failed -gt 0) { Write-Fail "tests: $line" } else { Write-Ok "tests: $line" }
 Add-Note "tests: $line"
 if ($code -ne 0) {
-    Select-String -Path $testLog -Pattern '^\s*failed \S' | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Line.Trim())" -ForegroundColor Red }
+    $plain | Select-String -Pattern '^\s*failed \S' | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Line.Trim())" -ForegroundColor Red }
     Write-Fail 'tests failed, see windows\artifacts\check\test.log'; $failed++
 }
+# A run that finds no tests proves nothing: fail it, unless a filter matched nothing on purpose.
+if ($count.total -eq 0 -and -not $Filter) { Write-Fail 'no tests ran'; $failed++ }
+elseif ($count.total -eq 0) { Write-Warn "no tests match '$Filter'" }
 
 # --- Privacy: log calls must not carry user data -----------------------------------
 Write-Step 'privacy check: Log.* calls with tokens, OCR text, window titles or addresses'

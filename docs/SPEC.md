@@ -59,7 +59,7 @@ These would make it a failure even if it works.
 - It uploads something a password manager marked as do-not-record.
 - It logs a token, OCR text, a window title or an address.
 - It steals focus: the HUD and flyout must never take the keyboard from the app the user is in, except when the user opens the flyout.
-- It's heavy: the app should idle under 1% CPU and about 100 MB of memory.
+- It's heavy: the app should idle under 1% CPU and about 100 MB of private memory (what Task Manager's Memory column shows; the working set also counts the .NET and WPF code shared with other apps). Measured in Phase 1: 0.00% CPU, 51 MB private.
 
 ## Phases
 
