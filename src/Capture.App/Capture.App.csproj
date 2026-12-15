@@ -12,5 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Capture.App.Tests" />
+    <!-- WPF drops System.IO from implicit usings (Path clashes with Shapes.Path). -->
+    <Using Include="System.IO" />
   </ItemGroup>
 </Project>
