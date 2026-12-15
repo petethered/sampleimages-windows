@@ -23,10 +23,7 @@ if (-not $signtool) { Write-Fail "no x64 signtool.exe under $kits (install the W
 Write-Ok $signtool.FullName
 
 Write-Step 'finding the x64 Azure.CodeSigning.Dlib.dll'
-$roots = @("$env:LOCALAPPDATA\Microsoft\MicrosoftArtifactSigningClientTools", "$env:LOCALAPPDATA\Microsoft\MicrosoftTrustedSigningClientTools",
-           "${env:ProgramFiles}\Microsoft\ArtifactSigningClientTools", "${env:ProgramFiles(x86)}\Microsoft\ArtifactSigningClientTools")
-$dlib = $roots | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -Filter Azure.CodeSigning.Dlib.dll -ErrorAction SilentlyContinue } |
-    Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+$dlib = Find-SigningDlib
 if (-not $dlib) { Write-Fail 'no x64 Azure.CodeSigning.Dlib.dll found (winget install -e --id Microsoft.Azure.ArtifactSigningClientTools; verify its install folder)'; Write-Summary 'FAIL'; exit 1 }
 Write-Ok $dlib.FullName
 
@@ -46,9 +43,10 @@ foreach ($file in $Files) {
         $log | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
         Write-Fail "signing $file failed"; $failed++; continue
     }
-    $verify = & $signtool.FullName verify /pa /v $path 2>&1
-    $signer = ($verify | Select-String 'Issued to: (.+)' | Select-Object -First 1).Matches.Groups[1].Value
-    if ($LASTEXITCODE -eq 0) { Write-Ok "$file signed and verified (issued to: $signer)"; Add-Note "signed: $file ($signer)" }
+    & $signtool.FullName verify /pa /v $path *> $null
+    $verified = $LASTEXITCODE -eq 0
+    $signer = Get-Signer $path
+    if ($verified -and $signer -eq 'MEEZER LLC') { Write-Ok "$file signed and verified (signer: $signer)"; Add-Note "signed: $file ($signer)" }
     else { Write-Fail "$file signed but didn't verify"; $failed++ }
 }
 

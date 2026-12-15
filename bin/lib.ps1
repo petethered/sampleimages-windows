@@ -29,3 +29,25 @@ function Write-Summary([string]$Status) {
 
 # The repo root (two levels up from windows\bin).
 function Get-RepoRoot { (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
+
+# The x64 Azure.CodeSigning.Dlib.dll that signtool loads (docs\SIGNING.md). Newer client tools put it at the top
+# of their folder rather than under x64\, so it's picked by its PE machine type (0x8664), not by its path.
+function Find-SigningDlib {
+    $roots = @("$env:LOCALAPPDATA\Microsoft\MicrosoftArtifactSigningClientTools", "$env:LOCALAPPDATA\Microsoft\MicrosoftTrustedSigningClientTools",
+               "${env:ProgramFiles}\Microsoft\ArtifactSigningClientTools", "${env:ProgramFiles(x86)}\Microsoft\ArtifactSigningClientTools")
+    $roots | Where-Object { Test-Path $_ } |
+        ForEach-Object { Get-ChildItem $_ -Recurse -Filter Azure.CodeSigning.Dlib.dll -ErrorAction SilentlyContinue } |
+        Where-Object {
+            $bytes = [IO.File]::ReadAllBytes($_.FullName)
+            $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+            [BitConverter]::ToUInt16($bytes, $pe + 4) -eq 0x8664
+        } | Select-Object -First 1
+}
+
+# Who signed a file: the signing certificate's common name (MEEZER LLC), or '' when it isn't validly signed.
+# (signtool's "Issued to" lines list the whole chain, root first.)
+function Get-Signer([string]$Path) {
+    $sig = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate) { return '' }
+    $sig.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+}

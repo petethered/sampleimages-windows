@@ -56,10 +56,7 @@ if (-not $vpkOk) { Stop-Release 'dotnet tool restore failed (vpk, in windows\dot
 Write-Ok 'vpk restored'
 $dlib = $null
 if (-not $DryRun) {
-    $roots = @("$env:LOCALAPPDATA\Microsoft\MicrosoftArtifactSigningClientTools", "$env:LOCALAPPDATA\Microsoft\MicrosoftTrustedSigningClientTools",
-               "${env:ProgramFiles}\Microsoft\ArtifactSigningClientTools", "${env:ProgramFiles(x86)}\Microsoft\ArtifactSigningClientTools")
-    $dlib = $roots | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -Filter Azure.CodeSigning.Dlib.dll -ErrorAction SilentlyContinue } |
-        Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+    $dlib = Find-SigningDlib
     if (-not $dlib) { Stop-Release 'no x64 Azure.CodeSigning.Dlib.dll (winget install -e --id Microsoft.Azure.ArtifactSigningClientTools)' }
     Write-Ok "signing client: $($dlib.FullName)"
     if (-not (Get-Command az -ErrorAction SilentlyContinue)) { Stop-Release 'Azure CLI missing (winget install -e --id Microsoft.AzureCLI)' }
@@ -156,9 +153,9 @@ if ($DryRun) { Write-Warn 'signatures not checked (dry run)' }
 else {
     Write-Step "verifying $($verifyList.Count) signatures"
     $results = foreach ($file in $verifyList) {
-        $log = & $signtool verify /pa /v $file 2>&1
+        & $signtool verify /pa /v $file *> $null
         $code = $LASTEXITCODE
-        $signer = ($log | Select-String 'Issued to: (.+)' | Select-Object -First 1).Matches.Groups[1].Value.Trim()
+        $signer = Get-Signer $file
         @{ File = $file; ExitCode = $code; Signer = $signer }
     }
     $bad = @(Get-UnsignedFiles $results)

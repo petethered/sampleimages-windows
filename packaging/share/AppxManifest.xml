@@ -12,7 +12,7 @@
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 rescap">
-  <Identity Name="com.meezer.capturesampleimages" Publisher="CN=MEEZER LLC (set from the certificate in Task 4)" Version="__VERSION__" ProcessorArchitecture="neutral" />
+  <Identity Name="com.meezer.capturesampleimages" Publisher="CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US" Version="__VERSION__" ProcessorArchitecture="neutral" />
   <Properties>
     <DisplayName>Capture</DisplayName>
     <PublisherDisplayName>MEEZER LLC</PublisherDisplayName>
