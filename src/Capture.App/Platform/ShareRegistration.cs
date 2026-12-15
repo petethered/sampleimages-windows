@@ -31,7 +31,14 @@ public sealed class ShareRegistration : IShareRegistration
             // re-registration fails with "in use" (0x80073D02). Windows finishes it once that process exits.
             DeferRegistrationWhenPackagesAreInUse = true,
         };
-        var result = await new PackageManager().AddPackageByUriAsync(new Uri(package), options);
+        Windows.Management.Deployment.DeploymentResult result;
+        try { result = await new PackageManager().AddPackageByUriAsync(new Uri(package), options); }
+        catch (Exception e)
+        {
+            // The HRESULT says why (0x80073CFB: this version is already registered with other contents).
+            Log.Error("share package not registered: 0x{Code}", Log.Public(e.HResult.ToString("X8")));
+            throw;
+        }
         if (result.ExtendedErrorCode is { } error)
         {
             Log.Error("share package not registered: 0x{Code}", Log.Public(error.HResult.ToString("X8")));
