@@ -1,0 +1,256 @@
+<Window x:Class="Capture.App.UI.Flyout"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Capture.App.UI"
+        xmlns:vm="clr-namespace:Capture.App.ViewModels"
+        Title="Capture" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" SizeToContent="Height" Width="396"
+        FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}" Foreground="{DynamicResource Text}"
+        d:DataContext="{d:DesignInstance vm:FlyoutViewModel}"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <ui:NullToCollapsed x:Key="Shown" />
+            <ui:ToneToBrush x:Key="ToneBrush" />
+            <BooleanToVisibilityConverter x:Key="BoolVisible" />
+
+            <!-- Status, or the reason in red plus Retry. -->
+            <DataTemplate x:Key="Status" DataType="{x:Type vm:CaptureItemViewModel}">
+                <TextBlock FontSize="{StaticResource MetaSize}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding StatusText}" />
+            </DataTemplate>
+
+            <!-- The latest capture, large. -->
+            <DataTemplate x:Key="LatestCard" DataType="{x:Type vm:CaptureItemViewModel}">
+                <StackPanel Margin="12,4,12,8">
+                    <Button Style="{StaticResource PlainButton}" Command="{Binding CopyImageCommand}" ToolTip="Copy the image"
+                            AutomationProperties.Name="Copy the image">
+                        <Grid Height="{StaticResource HeroHeight}">
+                            <Border CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource Control}" ClipToBounds="True">
+                                <Border.OpacityMask>
+                                    <VisualBrush>
+                                        <VisualBrush.Visual>
+                                            <Border Width="356" Height="196" CornerRadius="9" Background="Black" />
+                                        </VisualBrush.Visual>
+                                    </VisualBrush>
+                                </Border.OpacityMask>
+                                <Image Source="{Binding Hero}" Stretch="UniformToFill" />
+                            </Border>
+                            <Border Visibility="{Binding CopiedImage, Converter={StaticResource BoolVisible}}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    CornerRadius="12" Padding="12,5" Background="{DynamicResource HudBackground}">
+                                <TextBlock FontWeight="SemiBold" Text="Copied" />
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <DockPanel Margin="0,8,0,0">
+                        <ContentControl DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource Status}" VerticalAlignment="Center" />
+                        <TextBlock TextTrimming="CharacterEllipsis">
+                            <Run FontWeight="SemiBold" Text="{Binding AppLine, Mode=OneWay}" />
+                            <Run Foreground="{DynamicResource TextSecondary}" Text="{Binding WindowLine, Mode=OneWay}" />
+                            <Run Foreground="{DynamicResource TextSecondary}" Text="·" />
+                            <Run Foreground="{DynamicResource TextSecondary}" Text="{Binding RelativeTime, Mode=OneWay}" />
+                        </TextBlock>
+                    </DockPanel>
+                    <StackPanel Visibility="{Binding FailureText, Converter={StaticResource Shown}}" Margin="0,4,0,0">
+                        <TextBlock Foreground="{DynamicResource Problem}" Text="{Binding FailureText}" TextWrapping="Wrap" MaxHeight="48" />
+                        <Button Style="{StaticResource TextButton}" Padding="0,2" HorizontalAlignment="Left" Content="Retry"
+                                Foreground="{StaticResource Accent}" Command="{Binding RetryCommand}"
+                                Visibility="{Binding CanRetry, Converter={StaticResource BoolVisible}}" />
+                    </StackPanel>
+                    <DockPanel Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Style="{StaticResource ControlButton}" ToolTip="Copy share URL"
+                                AutomationProperties.Name="Copy share URL" IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyShareCommand}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="&#xE72D;" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CopiedShare}" Value="True"><Setter Property="Text" Value="&#xE73E;" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+                        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Style="{StaticResource ControlButton}" ToolTip="Copy URL"
+                                AutomationProperties.Name="Copy URL" IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyLinkCommand}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="&#xE71B;" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CopiedLink}" Value="True"><Setter Property="Text" Value="&#xE73E;" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+                        <Button Style="{StaticResource AccentButton}" IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyAiPasteCommand}"
+                                ToolTip="Copy the link with the text in the image, ready to paste to Claude">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Margin="0,0,6,0" Text="✦" />
+                                <TextBlock Text="{Binding AiLabel}" />
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
+                </StackPanel>
+            </DataTemplate>
+
+            <!-- An earlier capture, as a row. -->
+            <DataTemplate x:Key="Row" DataType="{x:Type vm:CaptureItemViewModel}">
+                <DockPanel Height="{StaticResource RowHeight}" Margin="12,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="Copy for AI paste" AutomationProperties.Name="Copy for AI paste"
+                                IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyAiPasteCommand}">
+                            <TextBlock FontFamily="{StaticResource UiFont}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="✦" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CopiedAi}" Value="True"><Setter Property="Text" Value="✓" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="Copy URL" AutomationProperties.Name="Copy URL"
+                                IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyLinkCommand}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="&#xE71B;" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CopiedLink}" Value="True"><Setter Property="Text" Value="&#xE73E;" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="Copy share URL" AutomationProperties.Name="Copy share URL"
+                                IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyShareCommand}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="&#xE72D;" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CopiedShare}" Value="True"><Setter Property="Text" Value="&#xE73E;" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+                    </StackPanel>
+                    <Button Style="{StaticResource PlainButton}" Command="{Binding CopyImageCommand}" ToolTip="Copy the image" Background="Transparent">
+                        <DockPanel Background="Transparent">
+                            <Border DockPanel.Dock="Left" Width="{StaticResource RowThumbWidth}" Height="{StaticResource RowThumbHeight}"
+                                    CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}" Margin="0,0,10,0" ClipToBounds="True">
+                                <Image Source="{Binding Thumb}" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock TextTrimming="CharacterEllipsis">
+                                    <Run FontWeight="SemiBold" Text="{Binding AppLine, Mode=OneWay}" />
+                                    <Run Foreground="{DynamicResource TextSecondary}" Text="{Binding WindowLine, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock FontSize="{StaticResource MetaSize}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding RelativeTime, Mode=OneWay}" />
+                                    <Run Text="·" />
+                                    <Run Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding StatusText, Mode=OneWay}" />
+                                    <Run Foreground="{DynamicResource Problem}" Text="{Binding FailureText, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                </DockPanel>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border Margin="8" CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource Surface}"
+            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.28" />
+        </Border.Effect>
+        <StackPanel>
+            <!-- Header -->
+            <DockPanel Margin="12,10,12,8">
+                <Grid DockPanel.Dock="Right" Width="180">
+                    <Border CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}" />
+                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="11"
+                               Foreground="{DynamicResource TextSecondary}" Text="&#xE721;" />
+                    <TextBox x:Name="Search" Margin="24,0,4,0" Padding="0,4" BorderThickness="0" Background="Transparent"
+                             Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Text}"
+                             Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search text in captures" />
+                    <TextBlock Margin="26,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextSecondary}"
+                               Text="Search text in captures" Visibility="{Binding Query, Converter={StaticResource Shown}, ConverterParameter=invert}" />
+                </Grid>
+                <TextBlock VerticalAlignment="Center" FontSize="{StaticResource TitleSize}" FontWeight="SemiBold" Text="Capture" />
+            </DockPanel>
+
+            <!-- One notice -->
+            <Border Visibility="{Binding Notice, Converter={StaticResource Shown}}" Margin="12,0,12,8" Padding="10,8"
+                    CornerRadius="{StaticResource RadiusControl}" Background="{StaticResource AccentWash}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Foreground="{StaticResource Accent}" FontWeight="SemiBold"
+                            Content="{Binding Notice.ActionLabel}" Click="OnNoticeAction" VerticalAlignment="Center"
+                            Visibility="{Binding Notice.ActionLabel, Converter={StaticResource Shown}}" />
+                    <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="!" VerticalAlignment="Top" />
+                    <TextBlock Text="{Binding Notice.Text}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <!-- Empty state -->
+            <TextBlock Visibility="{Binding EmptyText, Converter={StaticResource Shown}}" Margin="24,28" HorizontalAlignment="Center"
+                       TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Text="{Binding EmptyText}" />
+
+            <!-- Latest -->
+            <ContentControl Content="{Binding Latest}" ContentTemplate="{StaticResource LatestCard}" Focusable="False"
+                            Visibility="{Binding Latest, Converter={StaticResource Shown}}" />
+
+            <!-- Earlier -->
+            <StackPanel Visibility="{Binding ShowEarlierLabel, Converter={StaticResource BoolVisible}}">
+                <Border Height="1" Margin="12,0" Background="{DynamicResource Hairline}" />
+                <TextBlock Margin="12,8,12,2" FontSize="{StaticResource SectionSize}" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondary}" Text="Earlier" />
+            </StackPanel>
+            <ListBox x:Name="RowList" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}" MaxHeight="{StaticResource ListMaxHeight}"
+                     BorderThickness="0" Background="Transparent" Padding="0" HorizontalContentAlignment="Stretch"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyboardNavigation.TabNavigation="Continue">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Wash" Background="Transparent">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Wash" Property="Background" Value="{DynamicResource Control}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Wash" Property="Background" Value="{StaticResource AccentWash}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+
+            <!-- Footer -->
+            <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,4,0,0" />
+            <DockPanel Margin="8,6,8,8">
+                <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Quit" Command="{Binding QuitCommand}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource TextButton}" Content="Open web app" Command="{Binding OpenWebAppCommand}" />
+                    <Button Style="{StaticResource TextButton}" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
+                    <Button Style="{StaticResource TextButton}" Content="Settings…" Command="{Binding OpenSettingsCommand}" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

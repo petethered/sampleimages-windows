@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Capture.App.Platform;
 using Capture.App.UI;
+using Capture.App.ViewModels;
 using Capture.Core;
 using Capture.Core.Api;
 using Capture.Core.Image;
@@ -22,6 +23,7 @@ public partial class App : Application
     AppModel? model;
     TrayIcon? tray;
     Hud? hud;
+    Flyout? flyout;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -33,7 +35,8 @@ public partial class App : Application
             return;
         }
 
-        var root = LocalStore.DefaultRoot;
+        // CAPTURE_DATA_DIR: development only, to run against a scratch folder.
+        var root = Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR") is { Length: > 0 } dev ? dev : LocalStore.DefaultRoot;
         Directory.CreateDirectory(root);
         Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
         DispatcherUnhandledException += OnUnhandled;
@@ -45,8 +48,10 @@ public partial class App : Application
             model = await BuildAsync(root);
             hud = new Hud();
             model.Engine.HudRequested += message => Post(() => hud.Show(message));
+            flyout = new Flyout(new FlyoutViewModel(model, model.Queue, TimeProvider.System, OpenSettings, Shutdown, OpenUrl));
             tray = new TrayIcon(model, open: OpenFlyout, settings: OpenSettings, quit: Shutdown);
             model.Start();
+            if (e.Args.Contains("--open-flyout")) OpenFlyout();
         }
         catch (Exception ex)
         {
@@ -80,7 +85,13 @@ public partial class App : Application
         return appModel;
     }
 
-    void OpenFlyout() => Log.Info("flyout: Task 16");
+    void OpenFlyout() => flyout?.Toggle();
+
+    static void OpenUrl(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception ex) { Log.Warn("couldnt open the browser: {E}", ex); }
+    }
 
     void OpenSettings() => Log.Info("settings: Task 17");
 
@@ -102,6 +113,7 @@ public partial class App : Application
         try { model?.StopAsync().Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
         tray?.Dispose();
         hud?.Close();
+        flyout?.Close();
         hidden?.Dispose();
         instance?.Dispose();
         Log.Info("Capture stopped");

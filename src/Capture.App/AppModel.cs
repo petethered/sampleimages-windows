@@ -49,6 +49,11 @@ public sealed partial class AppModel : ObservableObject
 
     public CaptureEngine Engine => engine;
     public AppSettings Settings => settings;
+    public LocalStore Store => store;
+    public UploadQueue Queue => queue;
+
+    /// <summary>Runs an action on the UI thread.</summary>
+    public void Post(Action action) => post(action);
     public IScreenshotFolder Folder => folder;
 
     /// <summary>Null while signed out. An empty email means signed in but not yet confirmed (offline launch).</summary>

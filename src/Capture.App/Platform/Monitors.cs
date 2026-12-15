@@ -40,6 +40,9 @@ internal static partial class Monitors
     public static void MoveWithoutActivating(nint hwnd, int x, int y) =>
         SetWindowPos(hwnd, new nint(-1) /* HWND_TOPMOST */, x, y, 0, 0, 0x0001 /* NOSIZE */ | 0x0010 /* NOACTIVATE */);
 
+    /// <summary>Moves a window (keeping its size), topmost.</summary>
+    public static void Move(nint hwnd, int x, int y) => SetWindowPos(hwnd, new nint(-1), x, y, 0, 0, 0x0001);
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetCursorPos(out Point point);
