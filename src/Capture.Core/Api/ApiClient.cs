@@ -31,7 +31,8 @@ public sealed class ApiClient(HttpMessageHandler handler, Uri apiBase, Func<stri
 
     readonly HttpClient http = new(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
 
-    internal sealed record SignInBody(string Email, string Password, string Name);
+    /// <summary>Platform tells the web's Devices list this is a Windows PC (API live since 6b73a69).</summary>
+    internal sealed record SignInBody(string Email, string Password, string Name, string Platform = "windows");
     internal sealed record SignedIn([property: JsonRequired] string Token, [property: JsonRequired] SignedInUser User);
     internal sealed record SignedInUser([property: JsonRequired] bool EmailVerified);
     internal sealed record SharedBody(bool Shared);

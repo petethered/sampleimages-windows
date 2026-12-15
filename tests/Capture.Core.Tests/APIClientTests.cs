@@ -28,7 +28,8 @@ public class APIClientTests
         Assert.StartsWith("application/json", req.Header("Content-Type"));
         Assert.Equal("application/json", req.Header("Accept"));
         Assert.Null(req.Header("Authorization"));
-        Assert.Equal(["email", "name", "password"], req.Json.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["email", "name", "password", "platform"], req.Json.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal("windows", req.Json.GetProperty("platform").GetString());
         Assert.Equal("Windows · PC", req.Json.GetProperty("name").GetString());
     }
 
