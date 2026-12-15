@@ -22,6 +22,13 @@ public class LogTests
         catch (InvalidOperationException e) { Assert.Equal("InvalidOperationException at LogTests.Thrower", Log.Render("{E}", [e])); }
     }
 
+    [Fact]
+    public void InnermostCauseIsNamedToo()
+    {
+        try { try { Thrower(); } catch (InvalidOperationException inner) { throw new AggregateException("outer", inner); } }
+        catch (AggregateException e) { Assert.StartsWith("AggregateException ← InvalidOperationException at LogTests.Thrower", Log.Render("{E}", [e])); }
+    }
+
     static void Thrower() => throw new InvalidOperationException("C:\\Users\\secret\\path");
 
     [Fact]

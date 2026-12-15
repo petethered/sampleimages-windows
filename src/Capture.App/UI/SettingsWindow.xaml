@@ -1,0 +1,267 @@
+<Window x:Class="Capture.App.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Capture.App.UI"
+        xmlns:vm="clr-namespace:Capture.App.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
+        Title="{Binding Tab, Converter={x:Static ui:SettingsTitle.Instance}}" Width="{StaticResource SettingsWidth}" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen" Background="{DynamicResource Surface}"
+        FontFamily="{StaticResource UiFont}" FontSize="{StaticResource SettingsBodySize}" Foreground="{DynamicResource Text}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <ui:EnumEquals x:Key="Is" />
+            <ui:NullToCollapsed x:Key="Shown" />
+            <BooleanToVisibilityConverter x:Key="BoolVisible" />
+
+            <Style x:Key="Tab" TargetType="RadioButton">
+                <Setter Property="Width" Value="70" />
+                <Setter Property="Height" Value="50" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Chrome" CornerRadius="{StaticResource RadiusControl}" Background="Transparent" Margin="2">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Control}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource AccentWash}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="Segment" TargetType="RadioButton">
+                <Setter Property="MinWidth" Value="56" />
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Chrome" CornerRadius="{StaticResource RadiusSmall}" Background="Transparent" Margin="2">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Surface}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="Label" TargetType="TextBlock">
+                <Setter Property="Width" Value="{StaticResource SettingsLabelWidth}" />
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="Margin" Value="0,4,14,0" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+            </Style>
+            <Style x:Key="Hint" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="{StaticResource MetaSize}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Margin" Value="0,4,0,0" />
+            </Style>
+            <Style TargetType="TextBox">
+                <Setter Property="Padding" Value="4,3" />
+                <Setter Property="Width" Value="260" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style TargetType="PasswordBox">
+                <Setter Property="Padding" Value="4,3" />
+                <Setter Property="Width" Value="260" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style x:Key="Row" TargetType="DockPanel">
+                <Setter Property="Margin" Value="0,0,0,14" />
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <StackPanel>
+        <!-- Tab bar: icon over label -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,6">
+            <RadioButton Style="{StaticResource Tab}" GroupName="Tabs" IsChecked="{Binding Tab, Converter={StaticResource Is}, ConverterParameter=Account}">
+                <StackPanel><TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE77B;" /><TextBlock HorizontalAlignment="Center" FontSize="11" Text="Account" /></StackPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource Tab}" GroupName="Tabs" IsChecked="{Binding Tab, Converter={StaticResource Is}, ConverterParameter=Capture}">
+                <StackPanel><TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE722;" /><TextBlock HorizontalAlignment="Center" FontSize="11" Text="Capture" /></StackPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource Tab}" GroupName="Tabs" IsChecked="{Binding Tab, Converter={StaticResource Is}, ConverterParameter=General}">
+                <StackPanel><TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE713;" /><TextBlock HorizontalAlignment="Center" FontSize="11" Text="General" /></StackPanel>
+            </RadioButton>
+        </StackPanel>
+        <Border Height="1" Background="{DynamicResource Hairline}" />
+
+        <!-- Panes: fixed height so switching tabs never resizes the window -->
+        <Grid Height="{StaticResource SettingsPaneHeight}" Margin="20,18,24,0">
+
+            <!-- Account, signed in -->
+            <StackPanel>
+                <StackPanel.Visibility>
+                    <MultiBinding Converter="{x:Static ui:AllTrue.Instance}">
+                        <Binding Path="Tab" Converter="{StaticResource Is}" ConverterParameter="Account" />
+                        <Binding Path="SignedIn" />
+                    </MultiBinding>
+                </StackPanel.Visibility>
+                <DockPanel Margin="0,0,0,18">
+                    <Grid Width="{StaticResource Avatar}" Height="{StaticResource Avatar}" DockPanel.Dock="Left" Margin="0,0,12,0">
+                        <Ellipse Fill="{StaticResource Accent}" />
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource OnAccent}" FontSize="18" FontWeight="SemiBold" Text="{Binding Initial}" />
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontSize="{StaticResource SettingsHeaderSize}" FontWeight="SemiBold" Text="{Binding AccountEmail}" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                            <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource Busy}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Verified}" Value="True"><Setter Property="Fill" Value="{DynamicResource Ok}" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock FontSize="{StaticResource MetaSize}" Foreground="{DynamicResource TextSecondary}" Text="{Binding AccountStatus}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="This PC" />
+                    <TextBlock Margin="0,4,0,0" Text="{Binding DeviceName}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="" />
+                    <StackPanel>
+                        <Button HorizontalAlignment="Left" Padding="14,4" Content="Sign out" Command="{Binding SignOutCommand}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.SignOutHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Account, signed out -->
+            <StackPanel>
+                <StackPanel.Visibility>
+                    <MultiBinding Converter="{x:Static ui:AllTrue.Instance}" ConverterParameter="second-false">
+                        <Binding Path="Tab" Converter="{StaticResource Is}" ConverterParameter="Account" />
+                        <Binding Path="SignedIn" />
+                    </MultiBinding>
+                </StackPanel.Visibility>
+                <DockPanel Margin="0,0,0,18">
+                    <Grid Width="{StaticResource Avatar}" Height="{StaticResource Avatar}" DockPanel.Dock="Left" Margin="0,0,12,0">
+                        <Ellipse Fill="{DynamicResource Control}" />
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"
+                                   FontFamily="{StaticResource IconFont}" FontSize="20" Text="&#xE77B;" />
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontSize="{StaticResource SettingsHeaderSize}" FontWeight="SemiBold" Text="Not signed in" />
+                        <TextBlock FontSize="{StaticResource MetaSize}" Foreground="{DynamicResource TextSecondary}" Text="{x:Static vm:SettingsViewModel.SignedOutHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Email" />
+                    <Grid HorizontalAlignment="Left">
+                        <TextBox x:Name="EmailBox" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Email" />
+                        <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextSecondary}" Text="you@example.com"
+                                   Visibility="{Binding Email, Converter={StaticResource Shown}, ConverterParameter=invert}" />
+                    </Grid>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Password" />
+                    <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" AutomationProperties.Name="Password" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="This PC" />
+                    <StackPanel>
+                        <TextBox Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="This PC" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.DeviceHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="" />
+                    <StackPanel>
+                        <TextBlock Foreground="{DynamicResource Problem}" Text="{Binding SignInError}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Visibility="{Binding SignInError, Converter={StaticResource Shown}}" />
+                        <Button HorizontalAlignment="Left" Padding="18,4" Style="{StaticResource AccentButton}" IsDefault="True"
+                                Content="{Binding SignInLabel}" Command="{Binding SignInCommand}" MinWidth="90" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Capture -->
+            <StackPanel Visibility="{Binding Tab, Converter={x:Static ui:EnumVisible.Instance}, ConverterParameter=Capture}">
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Capture" />
+                    <CheckBox Content="Screenshots and copied images" IsChecked="{Binding CaptureEnabled}" Margin="0,4,0,0" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Screenshot folder" />
+                    <StackPanel>
+                        <Border HorizontalAlignment="Left" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource Control}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Folder" Content="Auto" IsChecked="{Binding FolderWatch, Converter={StaticResource Is}, ConverterParameter=Auto}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Folder" Content="On" IsChecked="{Binding FolderWatch, Converter={StaticResource Is}, ConverterParameter=On}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Folder" Content="Off" IsChecked="{Binding FolderWatch, Converter={StaticResource Is}, ConverterParameter=Off}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding FolderHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Never capture from" />
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding ExcludedApps}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,6,6" Padding="8,2" CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}">
+                                        <TextBlock FontSize="{StaticResource MetaSize}" Text="{Binding}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.ExcludedHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Tray icon" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{x:Static vm:SettingsViewModel.PinHint}" />
+                </DockPanel>
+            </StackPanel>
+
+            <!-- General -->
+            <StackPanel Visibility="{Binding Tab, Converter={x:Static ui:EnumVisible.Instance}, ConverterParameter=General}">
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Startup" />
+                    <CheckBox Content="Open Capture at login" IsChecked="{Binding LaunchAtLogin}" Margin="0,4,0,0" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Your captures" />
+                    <StackPanel>
+                        <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0,3" Width="300" Text="{Binding DataFolderDisplay, Mode=OneWay}" />
+                        <Button HorizontalAlignment="Left" Padding="12,3" Margin="0,4,0,0" Content="Show in File Explorer" Command="{Binding ShowInExplorerCommand}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.DataHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Version" />
+                    <TextBlock Margin="0,4,0,0" Text="{Binding Version}" />
+                </DockPanel>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</Window>

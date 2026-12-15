@@ -24,6 +24,8 @@ public partial class App : Application
     TrayIcon? tray;
     Hud? hud;
     Flyout? flyout;
+    SettingsWindow? settingsWindow;
+    string root = "";
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -36,7 +38,7 @@ public partial class App : Application
         }
 
         // CAPTURE_DATA_DIR: development only, to run against a scratch folder.
-        var root = Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR") is { Length: > 0 } dev ? dev : LocalStore.DefaultRoot;
+        root = Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR") is { Length: > 0 } dev ? dev : LocalStore.DefaultRoot;
         Directory.CreateDirectory(root);
         Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
         DispatcherUnhandledException += OnUnhandled;
@@ -52,6 +54,7 @@ public partial class App : Application
             tray = new TrayIcon(model, open: OpenFlyout, settings: OpenSettings, quit: Shutdown);
             model.Start();
             if (e.Args.Contains("--open-flyout")) OpenFlyout();
+            if (e.Args.Contains("--open-settings")) OpenSettings();
         }
         catch (Exception ex)
         {
@@ -93,7 +96,18 @@ public partial class App : Application
         catch (System.ComponentModel.Win32Exception ex) { Log.Warn("couldnt open the browser: {E}", ex); }
     }
 
-    void OpenSettings() => Log.Info("settings: Task 17");
+    void OpenSettings()
+    {
+        if (model is null) return;
+        settingsWindow ??= new SettingsWindow(new SettingsViewModel(model, LoginItem.ForCurrentUser(), root, OpenFolder));
+        settingsWindow.ShowAndActivate();
+    }
+
+    static void OpenFolder(string path)
+    {
+        try { System.Diagnostics.Process.Start("explorer.exe", $"\"{path}\"")?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception ex) { Log.Warn("couldnt open File Explorer: {E}", ex); }
+    }
 
     /// <summary>Runs a state change on the UI thread.</summary>
     void Post(Action action)

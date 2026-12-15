@@ -69,6 +69,13 @@ public static class Log
     /// <summary>The type, and the method that threw it (method names hold no user data; messages can).</summary>
     static string Describe(Exception e)
     {
+        var innermost = e;
+        while (innermost.InnerException is { } inner) innermost = inner;
+        return innermost == e ? Where(e) : $"{e.GetType().Name} ← {Where(innermost)}";
+    }
+
+    static string Where(Exception e)
+    {
         var method = new System.Diagnostics.StackTrace(e, fNeedFileInfo: false).GetFrame(0)?.GetMethod();
         return method?.DeclaringType is { } type ? $"{e.GetType().Name} at {type.Name}.{method.Name}" : e.GetType().Name;
     }
