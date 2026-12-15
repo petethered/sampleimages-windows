@@ -18,6 +18,15 @@ public static class Program
             .OnBeforeUninstallFastCallback(_ => Hooks().BeforeUninstallAsync().GetAwaiter().GetResult())
             .Run();
 
+        // The Share window started us: copy what was shared, then hand it to the running copy if there is
+        // one. Otherwise carry on as the app, which picks the files up from the share inbox at start-up.
+        if (ShareActivation.Current() is { } shared)
+        {
+            var inbox = ShareInbox.For(App.DataRoot());
+            var paths = Task.Run(() => ShareReceiver.CollectAsync(shared, inbox)).GetAwaiter().GetResult();
+            if (paths.Count == 0 || Task.Run(() => ShareHandoff.TrySendAsync(ShareHandoff.PipeName, paths)).GetAwaiter().GetResult()) return;
+        }
+
         var app = new App();
         app.InitializeComponent();
         app.Run();

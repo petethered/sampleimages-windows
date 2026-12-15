@@ -11,6 +11,7 @@
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <!-- Program.Main runs Velopack's hooks before WPF starts. -->
     <StartupObject>Capture.App.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Capture.Core\Capture.Core.csproj" />

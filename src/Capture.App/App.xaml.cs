@@ -23,6 +23,7 @@ public partial class App : Application
 
     Mutex? instance;
     EventWaitHandle? openSignal;
+    IDisposable? shareListener;
     HiddenWindow? hidden;
     GlobalHotkey? hotkey;
     AppModel? model;
@@ -31,6 +32,10 @@ public partial class App : Application
     Flyout? flyout;
     SettingsWindow? settingsWindow;
     string root = "";
+
+    /// <summary>%LOCALAPPDATA%\Capture, or CAPTURE_DATA_DIR (development only, to run against a scratch folder).</summary>
+    public static string DataRoot() =>
+        Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR") is { Length: > 0 } dev ? dev : LocalStore.DefaultRoot;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -44,8 +49,7 @@ public partial class App : Application
             return;
         }
 
-        // CAPTURE_DATA_DIR: development only, to run against a scratch folder.
-        root = Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR") is { Length: > 0 } dev ? dev : LocalStore.DefaultRoot;
+        root = DataRoot();
         Directory.CreateDirectory(root);
         Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
         DispatcherUnhandledException += OnUnhandled;
@@ -66,6 +70,7 @@ public partial class App : Application
                 new PinHintWindow(OpenSettings).Show();
             }
             ListenForSecondLaunch();
+            ListenForShares();
             if (e.Args.Contains("--open-flyout")) OpenFlyout();
             if (e.Args.Contains("--open-settings")) OpenSettings();
         }
@@ -105,6 +110,14 @@ public partial class App : Application
     }
 
     void OpenFlyout() => flyout?.Toggle();
+
+    /// <summary>Images from the Share window: handed over by a second launch, or left waiting in the inbox.</summary>
+    void ListenForShares()
+    {
+        var inbox = ShareInbox.For(root);
+        shareListener = ShareHandoff.Listen(ShareHandoff.PipeName, inbox, paths => _ = model!.IngestSharedAsync(paths, inbox));
+        if (ShareInbox.Pending(inbox) is { Count: > 0 } waiting) _ = model!.IngestSharedAsync(waiting, inbox);
+    }
 
     /// <summary>Opening Capture again (Start menu, a shortcut) shows the running copy's flyout.</summary>
     void ListenForSecondLaunch()
@@ -169,6 +182,7 @@ public partial class App : Application
         tray?.Dispose();
         hud?.Close();
         flyout?.Close();
+        shareListener?.Dispose();
         hotkey?.Dispose();
         hidden?.Dispose();
         instance?.Dispose();

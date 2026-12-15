@@ -256,10 +256,20 @@ public sealed partial class AppModel : ObservableObject
     // --- Drops onto the flyout (BEHAVIOR.md §14) -------------------------------------------------
 
     /// <summary>What was dropped on the flyout: read, downloaded and ingested off the UI thread; links copied together once uploaded.</summary>
-    public Task IngestDropAsync(IReadOnlyList<DropEntry> entries)
+    public Task IngestDropAsync(IReadOnlyList<DropEntry> entries) => IngestEntriesAsync(entries, context.Frontmost());
+
+    /// <summary>
+    /// Images from the Share window (already copied into <paramref name="inbox"/>): uploaded like a drop, with no
+    /// context (the app in front is the share window), then their copies deleted.
+    /// </summary>
+    public async Task IngestSharedAsync(IReadOnlyList<string> paths, string inbox)
     {
-        var front = context.Frontmost();
-        return Task.Run(async () =>
+        await IngestEntriesAsync([.. paths.Select(p => new DropEntry.File(p))], front: null);
+        ShareInbox.Remove(paths, inbox);
+    }
+
+    Task IngestEntriesAsync(IReadOnlyList<DropEntry> entries, FrontApp? front) =>
+        Task.Run(async () =>
         {
             try
             {
@@ -276,7 +286,6 @@ public sealed partial class AppModel : ObservableObject
                 engine.Announce(HudMessages.DropFailed);
             }
         });
-    }
 
     // --- Hotkey (BEHAVIOR.md §2.3) -----------------------------------------------------------
 

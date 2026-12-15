@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="1.0.0.0" name="Capture.app" />
+  <!-- Ties Capture.exe to the share package (windows/packaging/share/AppxManifest.xml) once that is
+       registered with this folder as its external location; ignored when it isn't. -->
+  <msix xmlns="urn:schemas-microsoft-com:msix.v1"
+        publisher="CN=MEEZER LLC (set from the certificate in Task 4)"
+        packageName="com.meezer.capturesampleimages"
+        applicationId="Capture" />
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+</assembly>
