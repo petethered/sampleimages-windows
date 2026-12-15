@@ -30,6 +30,11 @@ public sealed class CaptureEngine
     readonly Lock gate = new();
     /// <summary>Pixel hashes being ingested right now, so two quick copies of one image make one capture.</summary>
     readonly HashSet<string> inFlight = [];
+    /// <summary>
+    /// Pixel hashes a hotkey capture arrived for while another ingest of the same pixels was under
+    /// way (Snipping Tool copies and saves one snip): that ingest copies the link once it lands.
+    /// </summary>
+    readonly HashSet<string> hotkeyWaiting = [];
     /// <summary>The hotkey copy-window timers, kept so they aren't collected before they fire.</summary>
     readonly Dictionary<Guid, ITimer> hotkeyTimers = [];
     /// <summary>Waits before acting on another device's capture.created (see <see cref="EchoSettle"/>).</summary>
@@ -108,11 +113,23 @@ public sealed class CaptureEngine
             return existing.Id;
         }
         lock (gate)
-            if (!inFlight.Add(normalized.PixelHash)) { contextCancel.Cancel(); return null; }
+        {
+            if (!inFlight.Add(normalized.PixelHash))
+            {
+                contextCancel.Cancel();
+                if (source == CaptureSource.Hotkey) hotkeyWaiting.Add(normalized.PixelHash);
+                return null;
+            }
+        }
         try
         {
             // Another ingest of these pixels may have finished between the lookup and the claim.
-            if (store.FindByPixelHash(normalized.PixelHash) is { } landed) { contextCancel.Cancel(); return landed.Id; }
+            if (store.FindByPixelHash(normalized.PixelHash) is { } landed)
+            {
+                contextCancel.Cancel();
+                if (source == CaptureSource.Hotkey) await CopyExistingForHotkeyAsync(landed);
+                return landed.Id;
+            }
 
             var (thumb, analysis) = await Task.Run(async () =>
                 (normalizer.Thumbnail(normalized.Data), await analyzer.AnalyzeAsync(normalized.Data, CancellationToken.None)));
@@ -142,7 +159,14 @@ public sealed class CaptureEngine
         }
         finally
         {
-            lock (gate) inFlight.Remove(normalized.PixelHash);
+            bool hotkeyArrived;
+            lock (gate)
+            {
+                inFlight.Remove(normalized.PixelHash);
+                hotkeyArrived = hotkeyWaiting.Remove(normalized.PixelHash);
+            }
+            if (hotkeyArrived && source != CaptureSource.Hotkey && store.FindByPixelHash(normalized.PixelHash) is { } done)
+                await CopyExistingForHotkeyAsync(done);
         }
     }
 

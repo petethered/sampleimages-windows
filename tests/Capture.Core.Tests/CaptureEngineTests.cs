@@ -501,4 +501,40 @@ public class CaptureEngineTests
             return Task.FromResult(new CaptureContext(null, null, null));
         }
     }
+
+    [Fact]
+    public async Task HotkeyAfterFolderCopyOfTheSameSnipStillCopies()
+    {
+        // Snipping Tool copies and saves: if the Screenshots-folder file is ingested first, the
+        // hotkey's link must still be copied once it uploads.
+        using var h = await EngineHarness.CreateAsync();
+        var context = new HeldContext();
+        var engine = new CaptureEngine(h.Settings, h.Store, h.Queue, h.Api, new FakeNormalizer(), new FakeAnalyzer(), context, h.Writer, h.Time);
+        var folder = engine.IngestAsync(EngineHarness.Png, CaptureSource.Folder, null, "Screenshot.png");
+        await context.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var hotkey = engine.IngestAsync(EngineHarness.Png, CaptureSource.Hotkey, null, null);
+        context.Release.SetResult();
+        await folder;
+        await hotkey;
+        var r = Assert.Single(h.Store.Records);
+        Assert.NotNull(r.CopyUrlWhenUploadedBy);
+    }
+
+    /// <summary>The first context read waits until released, holding that ingest in flight.</summary>
+    sealed class HeldContext : IContextReader
+    {
+        int calls;
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public FrontApp? Frontmost() => null;
+        public async Task<CaptureContext> ReadAsync(FrontApp? app, CancellationToken ct)
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                Entered.SetResult();
+                await Release.Task;
+            }
+            return new CaptureContext(null, null, null);
+        }
+    }
 }

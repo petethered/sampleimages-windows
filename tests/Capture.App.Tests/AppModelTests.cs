@@ -65,7 +65,7 @@ public sealed class AppHarness : IDisposable
     }
 
     public static async Task<AppHarness> CreateAsync(FakeApi? api = null, string? token = null, ISseTransport? transport = null,
-        FakeHotkey? hotkey = null, FakeSnipLauncher? snips = null)
+        FakeHotkey? hotkey = null, FakeSnipLauncher? snips = null, IContextReader? context = null)
     {
         var h = new AppHarness(api ?? new FakeApi(), token);
         h.Store = await LocalStore.OpenAsync(Path.Combine(h.Root, "store"));
@@ -75,7 +75,7 @@ public sealed class AppHarness : IDisposable
         h.Engine.HudRequested += m => { lock (h.Hud) h.Hud.Add(m); };
         // Backoff waits forever (until cancelled), so a test sees one connection at a time.
         var realtime = transport is null ? null : new RealtimeClient(h.Api, transport, h.Time, (_, ct) => Task.Delay(Timeout.Infinite, ct));
-        h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, new FixedContext(null), realtime: realtime,
+        h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, context ?? new FixedContext(null), realtime: realtime,
             hotkey: hotkey, snips: snips, time: h.Time);
         return h;
     }
@@ -503,6 +503,7 @@ public class AppModelHotkeyTests
         Assert.Equal("Settings…", flyout.Notice?.ActionLabel);
         flyout.Notice!.Action!();
         Assert.Equal(1, opened);
+        Assert.Equal(Capture.Core.Settings.SettingsTab.Shortcut, h.Settings.SettingsTab);
         await h.Model.StopAsync();
     }
 
@@ -528,7 +529,7 @@ public class AppModelHotkeyTests
         hotkey.Taken.Add(wanted);
         using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
         h.Model.Start();
-        Assert.Equal("Ctrl+Alt+S is taken by another app. Choose another shortcut.", h.Model.SetHotkey(wanted));
+        Assert.Equal("Ctrl+Alt+S is taken by another app. Choose another shortcut in Settings.", h.Model.SetHotkey(wanted));
         Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, h.Settings.Hotkey);
         Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
         var free = wanted with { VirtualKey = 0x44 };
@@ -562,6 +563,53 @@ public class AppModelHotkeyTests
         Assert.Null(hotkey.Current);
         h.Model.ResumeHotkey();
         Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task CancelledSnipWhilePausedPausesAgain()
+    {
+        // Esc in Snipping Tool: once the minute is up, a paused app stops looking at the clipboard again.
+        var hotkey = new FakeHotkey();
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
+        h.Model.Start();
+        h.Model.Paused = true;
+        hotkey.Press();
+        Assert.False(h.Clipboard.Paused);
+        h.Time.Advance(Capture.Core.Hotkey.SnipSession.Window + TimeSpan.FromSeconds(1));
+        Assert.True(h.Clipboard.Paused);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task HotkeyCaptureUsesTheAppInFrontAtThePress()
+    {
+        // By the time the snip lands, Snipping Tool is in front: the context is the app the user snipped.
+        var hotkey = new FakeHotkey();
+        var edge = new FrontApp("msedge", "Microsoft Edge", "Docs");
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher(), context: new FixedContext(edge));
+        h.Model.Start();
+        hotkey.Press();
+        h.Clipboard.Copy(new CopiedImage(Snip, new FrontApp("SnippingTool", "Snipping Tool", null), true));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
+        Assert.Equal("Microsoft Edge", h.Store.Records[0].Meta.App);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task OnlySnippingToolsCopyEndsTheSession()
+    {
+        // After Esc, a browser's "Copy image" is an ordinary capture, not the snip.
+        var hotkey = new FakeHotkey();
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
+        h.Model.Start();
+        hotkey.Press();
+        h.Clipboard.Copy(new CopiedImage(Other, null, false));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
+        Assert.Equal(CaptureSource.Clipboard, h.Store.Records[0].Source);
+        h.Clipboard.Copy(new CopiedImage(Snip, null, true));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 2));
+        Assert.Equal(CaptureSource.Hotkey, h.Store.Records.Single(r => r.Source != CaptureSource.Clipboard).Source);
         await h.Model.StopAsync();
     }
 }

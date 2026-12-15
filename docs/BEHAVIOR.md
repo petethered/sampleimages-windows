@@ -119,6 +119,7 @@ Tests: `CaptureEngineTests` (`clipboardImageQueued`, `screenshotMarkedClipboardI
   - in the recorder, the same text shows in red and the old shortcut is kept.
 - The user can turn the shortcut off; it's stored as an empty value, which doesn't fall back to the default.
 - While the recorder listens, the hotkey is unregistered.
+- **Windows:** the shortcut opens Snipping Tool; the next image *Snipping Tool* copies within 60 s is the capture, with the app that was in front at the press as its context. Shortcuts Windows relies on (Alt+F4, Alt+Tab, Ctrl+Esc, Ctrl+C/V/X/Z/A) are refused in the recorder: "{shortcut} is used by Windows. Choose another shortcut."
 
 ### 2.4 Search (local)
 

@@ -37,7 +37,14 @@ public partial class SettingsWindow : Window
     void OnRecorderKeyDown(object sender, KeyEventArgs e)
     {
         if (!model.Recording) return;
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        // Alt combos arrive as system keys; under an IME or a dead key, the real key is held separately.
+        var key = e.Key switch
+        {
+            Key.System => e.SystemKey,
+            Key.ImeProcessed => e.ImeProcessedKey,
+            Key.DeadCharProcessed => e.DeadCharProcessedKey,
+            _ => e.Key,
+        };
         var mods = Core.Hotkey.ModifierKeys.None;
         if (Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control)) mods |= Core.Hotkey.ModifierKeys.Control;
         if (Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Alt)) mods |= Core.Hotkey.ModifierKeys.Alt;

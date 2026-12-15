@@ -36,6 +36,11 @@ public sealed partial class AppModel : ObservableObject
     readonly IGlobalHotkey? hotkey;
     readonly ISnipLauncher? snips;
     readonly SnipSession snip;
+    readonly TimeProvider time;
+    /// <summary>The app in front when the hotkey was pressed: the snip's context, not Snipping Tool's.</summary>
+    FrontApp? snipFront;
+    /// <summary>Pauses the clipboard again if a snip is cancelled while capture is paused.</summary>
+    ITimer? snipExpiry;
     readonly Lock realtimeGate = new();
     CancellationTokenSource? running;
     Task? loop;
@@ -51,7 +56,8 @@ public sealed partial class AppModel : ObservableObject
         this.realtime = realtime;
         this.hotkey = hotkey;
         this.snips = snips;
-        snip = new SnipSession(time ?? TimeProvider.System);
+        this.time = time ?? TimeProvider.System;
+        snip = new SnipSession(this.time);
         if (hotkey is not null) hotkey.Pressed += OnHotkeyPressed;
         this.settings = settings; this.tokens = tokens; this.api = api; this.store = store; this.queue = queue;
         this.engine = engine; this.clipboard = clipboard; this.folder = folder; this.context = context;
@@ -126,6 +132,7 @@ public sealed partial class AppModel : ObservableObject
         clipboard.ImageCopied -= OnImageCopied;
         folder.FileAppeared -= OnFileAppeared;
         hotkey?.Unregister();
+        snipExpiry?.Dispose();
         // Cancel both loops before waiting on either: quitting has only a couple of seconds.
         var realtimeStopped = StopRealtimeAsync();
         await running.CancelAsync().ConfigureAwait(false);
@@ -136,11 +143,12 @@ public sealed partial class AppModel : ObservableObject
 
     void OnImageCopied(CopiedImage image)
     {
-        var fromHotkey = snip.TryClaim();
-        clipboard.Paused = Paused;
+        // Only Snipping Tool's copy ends the session: after Esc, a browser's "Copy image" is ordinary.
+        var fromHotkey = image.MarkedScreenshot && snip.TryClaim();
+        if (!snip.Armed) clipboard.Paused = Paused;
         if (!fromHotkey && Paused) return;
-        _ = Task.Run(() => IngestAsync(image.Data, fromHotkey ? CaptureSource.Hotkey : CaptureSource.Clipboard, image.App, null,
-            fromHotkey || image.MarkedScreenshot));
+        var app = fromHotkey ? snipFront : image.App;
+        _ = Task.Run(() => IngestAsync(image.Data, fromHotkey ? CaptureSource.Hotkey : CaptureSource.Clipboard, app, null, image.MarkedScreenshot));
     }
 
     /// <summary>Ingests off the UI thread, and logs a failure rather than losing it in a forgotten task.</summary>
@@ -238,8 +246,7 @@ public sealed partial class AppModel : ObservableObject
 
     // --- Hotkey (BEHAVIOR.md §2.3) -----------------------------------------------------------
 
-    public static string TakenMessage(KeyCombo combo) => $"{combo.Display} is taken by another app. Choose another shortcut.";
-    static string TakenNotice(KeyCombo combo) => $"{combo.Display} is taken by another app. Choose another shortcut in Settings.";
+    public static string TakenNotice(KeyCombo combo) => $"{combo.Display} is taken by another app. Choose another shortcut in Settings.";
 
     /// <summary>
     /// Opens Snipping Tool; the next copied image within a minute is the snip, captured with source
@@ -247,8 +254,12 @@ public sealed partial class AppModel : ObservableObject
     /// </summary>
     void OnHotkeyPressed()
     {
+        snipFront = context.Frontmost();
         snip.Arm();
         clipboard.Paused = false;
+        snipExpiry?.Dispose();
+        snipExpiry = time.CreateTimer(_ => post(() => { if (!snip.Armed) clipboard.Paused = Paused; }),
+            null, SnipSession.Window + TimeSpan.FromMilliseconds(1), Timeout.InfiniteTimeSpan);
         if (snips?.Launch() == true) return;
         snip.Cancel();
         clipboard.Paused = Paused;
@@ -272,7 +283,7 @@ public sealed partial class AppModel : ObservableObject
             return null;
         }
         ResumeHotkey();
-        return TakenMessage(wanted);
+        return TakenNotice(wanted);
     }
 
     /// <summary>While the recorder listens, so pressing the current shortcut records it rather than firing it.</summary>

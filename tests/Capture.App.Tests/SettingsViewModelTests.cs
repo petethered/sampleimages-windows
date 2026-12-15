@@ -294,7 +294,7 @@ public class SettingsViewModelTests
         Assert.Equal("Ctrl+Shift+4", vm.ShortcutText);
         vm.StartRecordingCommand.Execute(null);
         Assert.True(vm.Recording);
-        Assert.Equal("Type a shortcut…", vm.ShortcutText);
+        Assert.Equal("Press the new shortcut…", vm.ShortcutText);
     }
 
     [Fact]
@@ -326,10 +326,14 @@ public class SettingsViewModelTests
         h.Model.Start();
         vm.StartRecordingCommand.Execute(null);
         vm.RecordKey(VkS, CtrlAlt);
-        Assert.Equal("Ctrl+Alt+S is taken by another app. Choose another shortcut.", vm.ShortcutError);
+        Assert.Equal("Ctrl+Alt+S is taken by another app. Choose another shortcut in Settings.", vm.ShortcutError);
         Assert.Equal("Ctrl+Shift+4", vm.ShortcutText);
         Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
         vm.StartRecordingCommand.Execute(null);
+        vm.StartRecordingCommand.Execute(null); // a second click cancels, as on the Mac
+        Assert.False(vm.Recording);
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
+        vm.Reload();
         Assert.Null(vm.ShortcutError);
         await h.Model.StopAsync();
     }
@@ -354,9 +358,9 @@ public class SettingsViewModelTests
     {
         var (h, vm, _, _) = await Create();
         using var _h = h;
-        vm.TurnOffShortcutCommand.Execute(null);
+        vm.ClearShortcutCommand.Execute(null);
         Assert.Null(h.Settings.Hotkey);
-        Assert.Equal("Off", vm.ShortcutText);
+        Assert.Equal("Not set", vm.ShortcutText);
         Assert.Contains("\"hotkey\": \"\"", File.ReadAllText(Path.Combine(h.Root, "settings.json")));
     }
 
@@ -381,5 +385,54 @@ public class SettingsViewModelTests
         vm.ItCopies = copies;
         Assert.Equal(hint, vm.ItCopiesHint);
         Assert.Equal("Opens Snipping Tool, then copies once the upload finishes.", SettingsViewModel.ShortcutHint);
+    }
+
+    [Fact]
+    public async Task ClearShownOnlyWhenSetAndNotRecording()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        Assert.True(vm.CanClear);
+        vm.StartRecordingCommand.Execute(null);
+        Assert.False(vm.CanClear);
+        vm.StopRecording();
+        vm.ClearShortcutCommand.Execute(null);
+        Assert.False(vm.CanClear);
+    }
+
+    [Theory]
+    [InlineData(0x73, Capture.Core.Hotkey.ModifierKeys.Alt, "Alt+F4")]
+    [InlineData(0x43, Capture.Core.Hotkey.ModifierKeys.Control, "Ctrl+C")]
+    [InlineData(0x56, Capture.Core.Hotkey.ModifierKeys.Control, "Ctrl+V")]
+    [InlineData(0x1B, Capture.Core.Hotkey.ModifierKeys.Control, "Ctrl+Esc")]
+    public async Task ReservedShortcutsAreRefused(int vk, Capture.Core.Hotkey.ModifierKeys mods, string display)
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        vm.StartRecordingCommand.Execute(null);
+        Assert.False(vm.RecordKey(vk, mods));
+        Assert.True(vm.Recording);
+        Assert.Equal($"{display} is used by Windows. Choose another shortcut.", vm.ShortcutError);
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, h.Settings.Hotkey);
+    }
+
+    [Fact]
+    public async Task LaunchConflictShowsInRed()
+    {
+        var hotkey = new FakeHotkey();
+        hotkey.Taken.Add(Capture.Core.Hotkey.KeyCombo.Default);
+        var (h, vm, _, _) = await Create(hotkey: hotkey);
+        using var _h = h;
+        h.Model.Start();
+        Assert.Equal("Ctrl+Shift+4 is taken by another app. Choose another shortcut in Settings.", vm.ShortcutProblem);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task RecorderNameIncludesTheShortcut()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        Assert.Equal("Capture shortcut, Ctrl+Shift+4", vm.RecorderName);
     }
 }

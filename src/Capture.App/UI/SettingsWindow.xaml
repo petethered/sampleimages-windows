@@ -274,11 +274,12 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="Recorder" MinWidth="160" Padding="12,3" Content="{Binding ShortcutText}" Command="{Binding StartRecordingCommand}"
-                                    AutomationProperties.Name="Capture shortcut" PreviewKeyDown="OnRecorderKeyDown" LostKeyboardFocus="OnRecorderLostFocus" />
-                            <Button Margin="6,0,0,0" Padding="12,3" Content="Turn off" Command="{Binding TurnOffShortcutCommand}" />
+                                    AutomationProperties.Name="{Binding RecorderName}" PreviewKeyDown="OnRecorderKeyDown" LostKeyboardFocus="OnRecorderLostFocus" />
+                            <Button Margin="6,0,0,0" Padding="12,3" Content="Clear" Command="{Binding ClearShortcutCommand}"
+                                    Visibility="{Binding CanClear, Converter={StaticResource BoolVisible}}" />
                         </StackPanel>
-                        <TextBlock Foreground="{DynamicResource Problem}" Text="{Binding ShortcutError}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Visibility="{Binding ShortcutError, Converter={StaticResource Shown}}" />
+                        <TextBlock Foreground="{DynamicResource Problem}" Text="{Binding ShortcutProblem}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   AutomationProperties.LiveSetting="Assertive" Visibility="{Binding ShortcutProblem, Converter={StaticResource Shown}}" />
                         <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.ShortcutHint}" />
                     </StackPanel>
                 </DockPanel>
