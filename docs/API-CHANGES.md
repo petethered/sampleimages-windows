@@ -70,4 +70,4 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 - "Requires Windows 10 (version 2004) or later. Run the installer; Capture starts in the tray."
 - Until the certificate builds reputation: "If Windows says it protected your PC, choose More info, then Run anyway. The installer is signed by MEEZER LLC."
 
-**Status:** waiting on the first signed release (needs Pete's `az login` on the Windows PC).
+**Status (2026-12-15):** the first release is handed off: GitHub release `windows-v1.0.0` (11 files, 22 signatures verified as MEEZER LLC). It's the first, so the live `latest-windows.json` is missing: publish with the first-release flag.
