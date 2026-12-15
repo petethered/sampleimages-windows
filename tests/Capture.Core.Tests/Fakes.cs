@@ -154,6 +154,44 @@ public sealed class FakeApi : ICaptureApi
     }
 
     public Task<Account> MeAsync(CancellationToken ct = default) => Task.FromResult(Me());
+
+    // --- Realtime ---
+
+    /// <summary>The realtime token; signed out (401) unless a test sets it.</summary>
+    public Func<Capture.Core.Realtime.RealtimeToken> Token { get; set; } = () => throw new ApiException(ApiErrorKind.Unauthorized, 401);
+    /// <summary>What <see cref="RecentCapturesAsync"/> returns.</summary>
+    public List<RemoteCapture> Recent { get; set; } = [];
+    /// <summary>Image bytes by private link; a missing link is a 404.</summary>
+    public Dictionary<string, byte[]> Downloads { get; } = [];
+    public TimeSpan DownloadDelay { get; set; }
+    int activeDownloads, peakDownloads;
+    readonly List<string> downloaded = [];
+    public int PeakDownloads => Volatile.Read(ref peakDownloads);
+    public IReadOnlyList<string> Downloaded { get { lock (gate) return [.. downloaded]; } }
+
+    public Task<Capture.Core.Realtime.RealtimeToken> RealtimeTokenAsync(CancellationToken ct = default) => Task.FromResult(Token());
+
+    public Task<IReadOnlyList<RemoteCapture>> RecentCapturesAsync(int limit, CancellationToken ct = default)
+    {
+        lock (gate) return Task.FromResult<IReadOnlyList<RemoteCapture>>([.. Recent.Take(limit)]);
+    }
+
+    public async Task<byte[]> DownloadAsync(string url, CancellationToken ct = default)
+    {
+        var now = Interlocked.Increment(ref activeDownloads);
+        int peak;
+        while ((peak = Volatile.Read(ref peakDownloads)) < now && Interlocked.CompareExchange(ref peakDownloads, now, peak) != peak) { }
+        try
+        {
+            if (DownloadDelay > TimeSpan.Zero) await Task.Delay(DownloadDelay, ct);
+            lock (gate)
+            {
+                downloaded.Add(url);
+                return Downloads.TryGetValue(url, out var bytes) ? bytes : throw new ApiException(ApiErrorKind.Rejected, 404);
+            }
+        }
+        finally { Interlocked.Decrement(ref activeDownloads); }
+    }
 }
 
 /// <summary>

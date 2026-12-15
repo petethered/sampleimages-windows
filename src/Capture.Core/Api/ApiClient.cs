@@ -15,6 +15,11 @@ public interface ICaptureApi
     Task<RemoteCapture> GetCaptureAsync(string publicId, CancellationToken ct = default);
     Task<RemoteCapture> SetSharedAsync(string publicId, bool shared, CancellationToken ct = default);
     Task<Account> MeAsync(CancellationToken ct = default);
+    Task<Realtime.RealtimeToken> RealtimeTokenAsync(CancellationToken ct = default);
+    /// <summary>The account's newest captures, newest first (catch-up after a realtime connect).</summary>
+    Task<IReadOnlyList<RemoteCapture>> RecentCapturesAsync(int limit, CancellationToken ct = default);
+    /// <summary>A capture's image by its signed link, without the token (the link carries its own).</summary>
+    Task<byte[]> DownloadAsync(string url, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -27,6 +32,7 @@ public sealed class ApiClient(HttpMessageHandler handler, Uri apiBase, Func<stri
     public const int DeviceNameBytes = 100;
     static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
     static readonly TimeSpan UploadTimeout = TimeSpan.FromSeconds(60);
+    static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(60);
     const string Unreadable = "The server's answer couldn't be read.";
 
     readonly HttpClient http = new(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
@@ -78,6 +84,41 @@ public sealed class ApiClient(HttpMessageHandler handler, Uri apiBase, Func<stri
     {
         using var request = Request(HttpMethod.Get, "/api/me", auth: true);
         return await SendAsync(request, ApiJson.Default.Account, RequestTimeout, ct);
+    }
+
+    public async Task<Realtime.RealtimeToken> RealtimeTokenAsync(CancellationToken ct = default)
+    {
+        using var request = Request(HttpMethod.Get, "/api/realtime/token?client=windows", auth: true);
+        return await SendAsync(request, ApiJson.Default.RealtimeToken, RequestTimeout, ct);
+    }
+
+    public async Task<IReadOnlyList<RemoteCapture>> RecentCapturesAsync(int limit, CancellationToken ct = default)
+    {
+        using var request = Request(HttpMethod.Get, $"/api/captures?limit={limit}", auth: true);
+        return await SendAsync(request, ApiJson.Default.ListRemoteCapture, RequestTimeout, ct);
+    }
+
+    public async Task<byte[]> DownloadAsync(string url, CancellationToken ct = default)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new ApiException(ApiErrorKind.Rejected, serverMessage: "not an https link");
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(DownloadTimeout);
+        try
+        {
+            using var response = await http.GetAsync(uri, cts.Token);
+            var status = (int)response.StatusCode;
+            if (status is < 200 or >= 300) throw new ApiException(status >= 500 ? ApiErrorKind.Server : ApiErrorKind.Rejected, status);
+            return await response.Content.ReadAsByteArrayAsync(cts.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new ApiException(ApiErrorKind.Network, serverMessage: "timedOut");
+        }
+        catch (HttpRequestException e)
+        {
+            throw new ApiException(ApiErrorKind.Network, serverMessage: e.HttpRequestError.ToString());
+        }
     }
 
     // --- Plumbing --------------------------------------------------------------------

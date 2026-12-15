@@ -15,4 +15,5 @@ namespace Capture.Core.Api;
 [JsonSerializable(typeof(ApiClient.SignedIn))]
 [JsonSerializable(typeof(ApiClient.SharedBody))]
 [JsonSerializable(typeof(Account))]
+[JsonSerializable(typeof(Realtime.RealtimeToken))]
 internal partial class ApiJson : JsonSerializerContext;

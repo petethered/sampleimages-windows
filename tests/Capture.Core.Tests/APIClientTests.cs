@@ -229,4 +229,59 @@ public class APIClientTests
         Assert.True(System.Text.Encoding.UTF8.GetByteCount(name) <= 100);
         Assert.Equal(string.Concat(Enumerable.Repeat("é", 50)), name);
     }
+
+    // --- Realtime (API.md §5.4–5.6) --------------------------------------------------
+
+    const string Token = """{"token":"ably-tok","expires":1797276934000,"ttl":3600000,"channel":"capture:3f1c","host":"main.realtime.ably.net"}""";
+
+    [Fact]
+    public async Task RealtimeTokenAsksForWindows()
+    {
+        var stub = new StubHandler(new StubReply.Http(200, Json.Envelope(Token)));
+        var token = await Client(stub).RealtimeTokenAsync();
+        Assert.Equal(new Capture.Core.Realtime.RealtimeToken("ably-tok", 1797276934000, 3600000, "capture:3f1c", "main.realtime.ably.net"), token);
+        Assert.Equal("/api/realtime/token", stub.Last!.Path);
+        Assert.Equal("?client=windows", stub.Last.Query);
+        Assert.Equal("Bearer t", stub.Last.Header("Authorization"));
+    }
+
+    [Fact]
+    public async Task RealtimeTokenMaps401ToUnauthorized()
+    {
+        var stub = new StubHandler(new StubReply.Http(401, Json.ErrorEnvelope("unauthorized", code: 401)));
+        var e = await Assert.ThrowsAsync<ApiException>(() => Client(stub).RealtimeTokenAsync());
+        Assert.Equal(ApiErrorKind.Unauthorized, e.Kind);
+    }
+
+    [Fact]
+    public async Task RecentCapturesAsksForTwenty()
+    {
+        var stub = new StubHandler(new StubReply.Http(200, Json.Envelope($"[{Json.Capture}]")));
+        var list = await Client(stub).RecentCapturesAsync(20);
+        Assert.Equal("7fKq2ZxN9mWb4RtY", Assert.Single(list).PublicId);
+        Assert.Equal("/api/captures", stub.Last!.Path);
+        Assert.Equal("?limit=20", stub.Last.Query);
+    }
+
+    [Fact]
+    public async Task DownloadSendsNoAuthorization()
+    {
+        var stub = new StubHandler(new StubReply.Http(200, "PNGBYTES"));
+        var bytes = await Client(stub).DownloadAsync("https://capture.example.test/i/7fKq2ZxN9mWb4RtY.png?t=abc");
+        Assert.Equal("PNGBYTES"u8.ToArray(), bytes);
+        Assert.Null(stub.Last!.Header("Authorization"));
+        Assert.Equal("/i/7fKq2ZxN9mWb4RtY.png", stub.Last.Path);
+    }
+
+    [Fact]
+    public async Task DownloadNon2xxThrows()
+    {
+        var stub = new StubHandler(new StubReply.Http(404, "Not found\n"));
+        var e = await Assert.ThrowsAsync<ApiException>(() => Client(stub).DownloadAsync("https://capture.example.test/i/x.png?t=abc"));
+        Assert.Equal(404, e.Status);
+    }
+
+    [Fact]
+    public async Task DownloadRefusesNonHttpsAddresses() =>
+        await Assert.ThrowsAsync<ApiException>(() => Client(new StubHandler()).DownloadAsync("file:///C:/secret.png"));
 }
