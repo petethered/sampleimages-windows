@@ -13,6 +13,9 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Capture.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
     <!-- WPF drops System.IO from implicit usings (Path clashes with Shapes.Path). -->
     <Using Include="System.IO" />
   </ItemGroup>

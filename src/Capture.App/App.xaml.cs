@@ -1,13 +1,97 @@
+using System.Net.Http;
 using System.Windows;
+using System.Windows.Threading;
+using Capture.App.Platform;
+using Capture.Core;
+using Capture.Core.Api;
+using Capture.Core.Image;
+using Capture.Core.Settings;
+using Capture.Core.Store;
+using Microsoft.Win32;
 
 namespace Capture.App;
 
+/// <summary>The composition root: builds the pieces, wires them, and keeps one instance per user.</summary>
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    const string InstanceName = @"Local\com.meezer.capturesampleimages";
+
+    Mutex? instance;
+    HiddenWindow? hidden;
+    AppModel? model;
+
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        // Phase 0 skeleton: the tray app arrives in Phase 1.
-        Shutdown();
+        instance = new Mutex(initiallyOwned: true, InstanceName, out var first);
+        if (!first)
+        {
+            Shutdown();
+            return;
+        }
+
+        var root = LocalStore.DefaultRoot;
+        Directory.CreateDirectory(root);
+        Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
+        DispatcherUnhandledException += OnUnhandled;
+        Log.Info("Capture {V} starting", Log.Public(typeof(App).Assembly.GetName().Version));
+
+        try
+        {
+            model = await BuildAsync(root);
+            model.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("startup failed: {E}", ex);
+            MessageBox.Show("Capture couldn't start. Restart your PC and try again; if it keeps happening, reinstall Capture.",
+                "Capture", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    async Task<AppModel> BuildAsync(string root)
+    {
+        var settings = AppSettings.Load(Path.Combine(root, "settings.json"));
+        var tokens = new CredentialTokenStore();
+        var api = new ApiClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }, settings.ApiBase, tokens.Read);
+        var store = await LocalStore.OpenAsync(root);
+        var queue = new UploadQueue(store, api, TimeProvider.System);
+        hidden = new HiddenWindow();
+        var context = new ContextReader();
+        var clipboard = new Win32Clipboard(() => hidden.Handle);
+        var listener = new ClipboardListener(clipboard, context, () => settings.ExcludedBundleIDs);
+        var writer = new ClipboardWriter(clipboard, listener);
+        var engine = new CaptureEngine(settings, store, queue, api, new WicImageNormalizer(), new NoAnalysis(), context, writer, TimeProvider.System);
+        var folder = new ScreenshotFolder(ScreenshotFolder.LocateScreenshots, TimeProvider.System);
+        var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post);
+        listener.Listen(hidden);
+        SystemEvents.PowerModeChanged += (_, args) =>
+        {
+            if (args.Mode == PowerModes.Resume) _ = appModel.OnResumeAsync();
+        };
+        return appModel;
+    }
+
+    /// <summary>Runs a state change on the UI thread.</summary>
+    void Post(Action action)
+    {
+        if (Dispatcher.CheckAccess()) action();
+        else Dispatcher.BeginInvoke(action);
+    }
+
+    void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Error("unhandled: {E}", e.Exception);
+        e.Handled = true;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { model?.StopAsync().Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
+        hidden?.Dispose();
+        instance?.Dispose();
+        Log.Info("Capture stopped");
+        base.OnExit(e);
     }
 }

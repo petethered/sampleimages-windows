@@ -18,5 +18,11 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The Core test fakes (FakeApi, FakeNormalizer, fixtures), shared rather than copied. -->
+    <Compile Include="..\Capture.Core.Tests\Fakes.cs" Link="Shared\Fakes.cs" />
+    <Compile Include="..\Capture.Core.Tests\Fixtures.cs" Link="Shared\Fixtures.cs" />
   </ItemGroup>
 </Project>

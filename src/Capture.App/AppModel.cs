@@ -1,0 +1,247 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Capture.Core;
+using Capture.Core.Api;
+using Capture.Core.Auth;
+using Capture.Core.Inputs;
+using Capture.Core.Settings;
+using Capture.Core.Store;
+
+namespace Capture.App;
+
+/// <summary>What the tray icon shows, first match wins (BEHAVIOR.md §15).</summary>
+public enum TrayState { Idle, Uploading, Warning, Paused }
+
+/// <summary>
+/// The app's state and wiring: the account (sign in, sign out, a revoked token), the capture
+/// sources feeding the engine, the upload loop, and waking from sleep (BEHAVIOR.md §11–12).
+/// </summary>
+public sealed partial class AppModel : ObservableObject
+{
+    public const string TokenSaveFailed = "Couldn't save the sign-in to Credential Manager.";
+
+    readonly AppSettings settings;
+    readonly ITokenStore tokens;
+    readonly ICaptureApi api;
+    readonly LocalStore store;
+    readonly UploadQueue queue;
+    readonly CaptureEngine engine;
+    readonly IClipboardSource clipboard;
+    readonly IScreenshotFolder folder;
+    readonly IContextReader context;
+    readonly Action<Action> post;
+    CancellationTokenSource? running;
+    Task? loop;
+
+    /// <param name="post">Runs a state change on the UI thread (tests run it inline).</param>
+    public AppModel(AppSettings settings, ITokenStore tokens, ICaptureApi api, LocalStore store, UploadQueue queue, CaptureEngine engine,
+        IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null)
+    {
+        this.settings = settings; this.tokens = tokens; this.api = api; this.store = store; this.queue = queue;
+        this.engine = engine; this.clipboard = clipboard; this.folder = folder; this.context = context;
+        this.post = post ?? (a => a());
+        SignedIn = tokens.Read() is not null;
+        engine.SignedIn = SignedIn;
+        Paused = settings.Paused;
+        clipboard.Paused = settings.Paused;
+        TrayState = ComputeTrayState(Paused, SignedIn, store.Records);
+        engine.RecordsChanged += () => this.post(() => TrayState = ComputeTrayState(Paused, SignedIn, store.Records));
+    }
+
+    public CaptureEngine Engine => engine;
+    public AppSettings Settings => settings;
+    public IScreenshotFolder Folder => folder;
+
+    /// <summary>Null while signed out. An empty email means signed in but not yet confirmed (offline launch).</summary>
+    [ObservableProperty] public partial Account? Account { get; set; }
+    [ObservableProperty] public partial bool SignedIn { get; set; }
+    [ObservableProperty] public partial bool SignInBusy { get; set; }
+    [ObservableProperty] public partial string? SignInError { get; set; }
+    [ObservableProperty] public partial TrayState TrayState { get; set; }
+
+    /// <summary>Stops the clipboard and folder from capturing. The hotkey still works.</summary>
+    public bool Paused
+    {
+        get;
+        set
+        {
+            if (!SetProperty(ref field, value)) return;
+            settings.Paused = value;
+            clipboard.Paused = value;
+            TrayState = ComputeTrayState(value, SignedIn, store.Records);
+        }
+    }
+
+    /// <summary>Starts the capture sources, the upload loop and the account check.</summary>
+    public void Start()
+    {
+        if (running is not null) return;
+        running = new CancellationTokenSource();
+        clipboard.ImageCopied += OnImageCopied;
+        folder.FileAppeared += OnFileAppeared;
+        folder.Apply(settings.FolderWatch);
+        loop = queue.RunAsync(async r =>
+        {
+            await engine.RecordDidChangeAsync(r);
+            await AfterRecordChangeAsync(r);
+        }, running.Token);
+        if (SignedIn) _ = LoadAccountAsync();
+    }
+
+    public async Task StopAsync()
+    {
+        if (running is null) return;
+        clipboard.ImageCopied -= OnImageCopied;
+        folder.FileAppeared -= OnFileAppeared;
+        await running.CancelAsync();
+        if (loop is not null) await loop;
+        running = null;
+    }
+
+    void OnImageCopied(CopiedImage image) =>
+        _ = engine.IngestAsync(image.Data, CaptureSource.Clipboard, image.App, null, image.MarkedScreenshot);
+
+    void OnFileAppeared(string path)
+    {
+        if (Paused) return;
+        var front = context.Frontmost();
+        _ = Task.Run(async () =>
+        {
+            byte[] data;
+            try
+            {
+                // Read only, and let others keep writing or deleting it.
+                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                data = new byte[stream.Length];
+                await stream.ReadExactlyAsync(data);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn("Screenshots folder file unreadable: {E}", e);
+                return;
+            }
+            await engine.IngestAsync(data, CaptureSource.Folder, front, Path.GetFileName(path));
+        });
+    }
+
+    // --- Account ---------------------------------------------------------------------------
+
+    /// <summary>Signs in and stores the device token. False on failure, with <see cref="SignInError"/> set.</summary>
+    public async Task<bool> SignInAsync(string email, string password, string deviceName)
+    {
+        SignInBusy = true;
+        SignInError = null;
+        try
+        {
+            email = email.Trim();
+            var result = await api.SignInAsync(email, password, deviceName);
+            try { tokens.Save(result.Token); }
+            catch (Exception e)
+            {
+                Log.Error("sign-in not saved to Credential Manager: {E}", e);
+                SignInError = TokenSaveFailed;
+                return false;
+            }
+            SetSignedIn(true);
+            Account = new Account(email, result.EmailVerified);
+            queue.ResumeAfterSignIn();
+            await LoadAccountAsync();
+            return true;
+        }
+        catch (ApiException e)
+        {
+            SignInError = SignInMessage(e);
+            return false;
+        }
+        finally { SignInBusy = false; }
+    }
+
+    /// <summary>Forgets the token here; no API call. Captures stay, and queued ones wait for the next sign-in.</summary>
+    public void SignOut()
+    {
+        tokens.Delete();
+        Account = null;
+        SetSignedIn(false);
+    }
+
+    /// <summary>Reads /me: a 401 signs out; offline keeps what's known ("Signed in (offline)").</summary>
+    public async Task LoadAccountAsync()
+    {
+        try
+        {
+            var me = await api.MeAsync();
+            post(() => Account = me);
+            if (me.EmailVerified) queue.Kick();
+        }
+        catch (ApiException e) when (e.Kind == ApiErrorKind.Unauthorized)
+        {
+            post(SignOut);
+        }
+        catch (ApiException)
+        {
+            post(() => { if (Account is null && tokens.Read() is not null) Account = new Account("", true); });
+        }
+    }
+
+    async Task AfterRecordChangeAsync(CaptureRecord record)
+    {
+        await SignOutIfTokenRevokedAsync();
+        if (record.Status == CaptureStatus.Uploaded) await RefreshAccountIfStaleAsync();
+    }
+
+    /// <summary>
+    /// A 401 from the queue usually means the token was revoked on the web, but it can come from a
+    /// request that left before a fresh sign-in: ask the server before deleting anything.
+    /// </summary>
+    public async Task SignOutIfTokenRevokedAsync()
+    {
+        if (!queue.SignedOut || tokens.Read() is null) return;
+        try
+        {
+            await api.MeAsync();
+            queue.ResumeAfterSignIn();
+        }
+        catch (ApiException e) when (e.Kind == ApiErrorKind.Unauthorized)
+        {
+            post(SignOut);
+            engine.Announce(HudMessages.SignedOut);
+        }
+        catch (ApiException) { /* offline: the next kick or sign-in sorts it out */ }
+    }
+
+    /// <summary>Waking from sleep: retry uploads now, and refresh a stale account.</summary>
+    public async Task OnResumeAsync()
+    {
+        folder.Apply(settings.FolderWatch);
+        queue.Kick();
+        await RefreshAccountIfStaleAsync();
+    }
+
+    /// <summary>After an offline launch, or while waiting on verification, the account details are stale.</summary>
+    async Task RefreshAccountIfStaleAsync()
+    {
+        if (Account is { } a && (a.Email.Length == 0 || !a.EmailVerified)) await LoadAccountAsync();
+    }
+
+    void SetSignedIn(bool value)
+    {
+        SignedIn = value;
+        engine.SignedIn = value;
+        TrayState = ComputeTrayState(Paused, value, store.Records);
+    }
+
+    public static string SignInMessage(ApiException e) => e.Kind switch
+    {
+        ApiErrorKind.InvalidLogin => "That email and password don't match an account.",
+        ApiErrorKind.RateLimited => "Too many sign-in attempts. Wait 15 minutes and try again.",
+        ApiErrorKind.Network => "Can't reach api.sampleimages.com. Check your connection.",
+        _ => "Sign-in failed. Try again in a minute.",
+    };
+
+    public static TrayState ComputeTrayState(bool paused, bool signedIn, IReadOnlyList<CaptureRecord> records)
+    {
+        if (paused) return TrayState.Paused;
+        if (!signedIn || records.Any(r => r.Status is CaptureStatus.Failed or CaptureStatus.Held)) return TrayState.Warning;
+        if (records.Any(r => r.Status == CaptureStatus.Queued || r.Status == CaptureStatus.Uploading)) return TrayState.Uploading;
+        return TrayState.Idle;
+    }
+}
