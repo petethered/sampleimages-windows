@@ -108,7 +108,8 @@
         <Border Height="1" Background="{DynamicResource Hairline}" />
 
         <!-- Panes: fixed height so switching tabs never resizes the window -->
-        <Grid Height="{StaticResource SettingsPaneHeight}" Margin="20,18,24,0">
+        <ScrollViewer Height="{StaticResource SettingsPaneHeight}" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="20,18,24,18">
 
             <!-- Account, signed in -->
             <StackPanel>
@@ -228,13 +229,27 @@
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Margin="0,0,6,6" Padding="8,2" CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}">
-                                        <TextBlock FontSize="{StaticResource MetaSize}" Text="{Binding}" />
+                                    <Border Margin="0,0,6,6" Padding="8,2,2,2" CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontSize="{StaticResource MetaSize}" VerticalAlignment="Center" Text="{Binding Name}" />
+                                            <Button Style="{StaticResource IconButton}" Width="18" Height="18" FontSize="9" Margin="4,0,0,0" Background="Transparent"
+                                                    Content="&#xE711;" ToolTip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveTip}"
+                                                    Command="{Binding DataContext.RemoveAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.ExcludedHint}" />
+                        <Button HorizontalAlignment="Left" Padding="12,3" Content="Add app…" Command="{Binding AddAppCommand}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding ExcludedHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Browsers" />
+                    <StackPanel>
+                        <CheckBox Content="Read page addresses from browsers" IsChecked="{Binding BrowserAddresses}" Margin="0,4,0,0" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.BrowserHint}" />
                     </StackPanel>
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
@@ -258,10 +273,18 @@
                     </StackPanel>
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Text recognition" />
+                    <StackPanel>
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Width="300" HorizontalAlignment="Left" Text="{Binding OcrLanguagesText}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.OcrHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Version" />
                     <TextBlock Margin="0,4,0,0" Text="{Binding Version}" />
                 </DockPanel>
             </StackPanel>
         </Grid>
+        </ScrollViewer>
     </StackPanel>
 </Window>

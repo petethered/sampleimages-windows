@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,16 +17,31 @@ public sealed partial class SettingsViewModel : ObservableObject
     public const string SignedOutHint = "Sign in to upload your captures and get their links.";
     public const string DataHint = "The newest 50 are kept on this PC; everything is on the web.";
     public const string PinHint = "Pin Capture so it's always in the taskbar corner: drag its icon out of the ^ overflow next to the clock.";
-    public const string ExcludedHint = "Password managers are always skipped.";
+    public const string AlwaysSkippedHint = "Password managers are always skipped.";
+    public const string NoAppsHint = "No apps. Password managers are always skipped.";
+    public const string BrowserHint = "Edge, Chrome, Firefox, Brave, Vivaldi, Opera and Arc. Turn off to send only the app and window title.";
+    public const string NoOcrLanguages = "No text-recognition languages are installed. Add one in Windows Settings → Time & language → Language & region.";
+    public const string OcrHint = "Text in your captures is read on this PC with these languages, so you can search it.";
 
     readonly AppModel model;
     readonly ILoginItem login;
     readonly Action<string> openFolder;
     readonly string home;
+    readonly Func<string?> pickApp;
+    readonly Func<string, string> appName;
+    readonly IReadOnlyList<string> ocrLanguages;
 
-    public SettingsViewModel(AppModel model, ILoginItem login, string dataFolder, Action<string> openFolder, string? home = null)
+    /// <param name="pickApp">Asks for an app (a .exe path); null when the user cancels.</param>
+    /// <param name="appName">A process name's display name.</param>
+    public SettingsViewModel(AppModel model, ILoginItem login, string dataFolder, Action<string> openFolder, string? home = null,
+        Func<string?>? pickApp = null, Func<string, string>? appName = null, IReadOnlyList<string>? ocrLanguages = null)
     {
         this.model = model; this.login = login; this.openFolder = openFolder;
+        this.pickApp = pickApp ?? (() => null);
+        this.appName = appName ?? (p => p + ".exe");
+        this.ocrLanguages = ocrLanguages ?? [];
+        ExcludedApps = [.. model.Settings.ExcludedBundleIDs.Select(p => new ExcludedApp(p, this.appName(p)))];
+        DeviceName = model.Settings.DeviceName ?? ApiClient.DefaultDeviceName;
         this.home = home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         DataFolder = dataFolder;
         model.PropertyChanged += OnModelChanged;
@@ -61,7 +77,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSignIn))]
     async Task SignInAsync()
     {
-        if (await model.SignInAsync(Email, Password, DeviceName)) Password = "";
+        if (await model.SignInAsync(Email, Password, DeviceName))
+        {
+            Password = "";
+            model.Settings.DeviceName = DeviceName;
+        }
     }
 
     [RelayCommand]
@@ -92,7 +112,38 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string FolderHint =>
         $"{Abbreviate(model.Folder.Path ?? "Screenshots folder")} · {(model.Folder.Watching ? "watching" : "not watching")}";
 
-    public IReadOnlyList<string> ExcludedApps => model.Settings.ExcludedBundleIDs;
+    public ObservableCollection<ExcludedApp> ExcludedApps { get; }
+
+    public string ExcludedHint => ExcludedApps.Count == 0 ? NoAppsHint : AlwaysSkippedHint;
+
+    [RelayCommand]
+    void AddApp()
+    {
+        if (pickApp() is not { Length: > 0 } path) return;
+        var process = Path.GetFileNameWithoutExtension(path);
+        if (process.Length == 0 || ExcludedApps.Any(a => string.Equals(a.Process, process, StringComparison.OrdinalIgnoreCase))) return;
+        ExcludedApps.Add(new ExcludedApp(process, appName(process)));
+        SaveExcluded();
+    }
+
+    [RelayCommand]
+    void RemoveApp(ExcludedApp app)
+    {
+        if (ExcludedApps.Remove(app)) SaveExcluded();
+    }
+
+    void SaveExcluded()
+    {
+        model.Settings.ExcludedBundleIDs = [.. ExcludedApps.Select(a => a.Process)];
+        OnPropertyChanged(nameof(ExcludedHint));
+    }
+
+    /// <summary>"Read page addresses from browsers".</summary>
+    public bool BrowserAddresses
+    {
+        get => model.Settings.BrowserAddresses;
+        set { model.Settings.BrowserAddresses = value; OnPropertyChanged(); }
+    }
 
     // --- General ----------------------------------------------------------------------------
 
@@ -102,6 +153,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         get => login.IsEnabled;
         set { login.SetEnabled(value); OnPropertyChanged(); }
     }
+
+    public string OcrLanguagesText => ocrLanguages.Count == 0 ? NoOcrLanguages : string.Join(", ", ocrLanguages);
 
     public string DataFolder { get; }
     public string DataFolderDisplay => Abbreviate(DataFolder);
@@ -148,4 +201,10 @@ public sealed partial class SettingsViewModel : ObservableObject
                 break;
         }
     }
+}
+
+/// <summary>An app in "Never capture from": the process name that's stored, and the name that's shown.</summary>
+public sealed record ExcludedApp(string Process, string Name)
+{
+    public string RemoveTip => $"Remove {Name}";
 }

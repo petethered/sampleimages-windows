@@ -36,6 +36,7 @@ public sealed class AppSettings
     SettingsTab tab = SettingsTab.Account;
     bool firstRunDone;
     bool browserAddresses = true;
+    string? deviceName;
 
     AppSettings(string path) => this.path = path;
 
@@ -54,6 +55,8 @@ public sealed class AppSettings
     public bool FirstRunDone { get => firstRunDone; set { firstRunDone = value; Save(); } }
     /// <summary>Read the page address from browsers through UI Automation (Windows only).</summary>
     public bool BrowserAddresses { get => browserAddresses; set { browserAddresses = value; Save(); } }
+    /// <summary>The name last used to sign in on this PC (Windows only); null until then.</summary>
+    public string? DeviceName { get => deviceName; set { deviceName = value; Save(); } }
 
     public static AppSettings Load(string path)
     {
@@ -70,6 +73,7 @@ public sealed class AppSettings
         s.tab = ReadEnum(json, "settingsTab", SettingsTab.Account);
         s.firstRunDone = Read<bool?>(json, "firstRunDone") ?? false;
         s.browserAddresses = Read<bool?>(json, "browserAddresses") ?? true;
+        s.deviceName = Read<string>(json, "deviceName");
         s.hotkey = json["hotkey"] switch
         {
             null => KeyCombo.Default,
@@ -92,6 +96,7 @@ public sealed class AppSettings
             ["firstRunDone"] = firstRunDone,
             ["browserAddresses"] = browserAddresses,
         };
+        if (deviceName is not null) json["deviceName"] = deviceName;
         if (ApiBase != DefaultApiBase) json["apiBase"] = ApiBase.ToString();
         try
         {

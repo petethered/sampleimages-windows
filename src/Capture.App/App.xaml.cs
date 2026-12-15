@@ -121,8 +121,21 @@ public partial class App : Application
     void OpenSettings()
     {
         if (model is null) return;
-        settingsWindow ??= new SettingsWindow(new SettingsViewModel(model, LoginItem.ForCurrentUser(), root, OpenFolder));
+        settingsWindow ??= new SettingsWindow(new SettingsViewModel(model, LoginItem.ForCurrentUser(), root, OpenFolder,
+            pickApp: PickApp, appName: AppNames.Describe, ocrLanguages: WindowsOcr.InstalledLanguages()));
         settingsWindow.ShowAndActivate();
+    }
+
+    /// <summary>"Add app…": an .exe from Program Files, or wherever the user looks.</summary>
+    static string? PickApp()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Never capture from",
+            Filter = "Apps (*.exe)|*.exe",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
     static void OpenFolder(string path)

@@ -17,12 +17,14 @@ public sealed class FakeLoginItem : ILoginItem
 
 public class SettingsViewModelTests
 {
-    static async Task<(AppHarness, SettingsViewModel, FakeLoginItem, List<string>)> Create(string? token = null, FakeApi? api = null)
+    static async Task<(AppHarness, SettingsViewModel, FakeLoginItem, List<string>)> Create(string? token = null, FakeApi? api = null,
+        Func<string?>? pickApp = null, IReadOnlyList<string>? languages = null)
     {
         var h = await AppHarness.CreateAsync(api, token);
         var login = new FakeLoginItem();
         var opened = new List<string>();
-        var vm = new SettingsViewModel(h.Model, login, @"C:\Users\test\AppData\Local\Capture", opened.Add, home: @"C:\Users\test");
+        var vm = new SettingsViewModel(h.Model, login, @"C:\Users\test\AppData\Local\Capture", opened.Add, home: @"C:\Users\test",
+            pickApp: pickApp, appName: p => p == "KeePass" ? "KeePass Password Safe" : p + ".exe", ocrLanguages: languages ?? ["English (United States)"]);
         return (h, vm, login, opened);
     }
 
@@ -154,5 +156,95 @@ public class SettingsViewModelTests
         vm.ShowInExplorerCommand.Execute(null);
         Assert.Equal([@"C:\Users\test\AppData\Local\Capture"], opened);
         Assert.Equal(@"~\AppData\Local\Capture", vm.DataFolderDisplay);
+    }
+
+    [Fact]
+    public async Task ExcludedAppsShowTheirNames()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        Assert.Contains(vm.ExcludedApps, a => a.Process == "KeePass" && a.Name == "KeePass Password Safe");
+        Assert.Contains(vm.ExcludedApps, a => a.Process == "Bitwarden" && a.Name == "Bitwarden.exe");
+    }
+
+    [Fact]
+    public async Task RemovingAnAppSavesTheList()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        vm.RemoveAppCommand.Execute(vm.ExcludedApps.Single(a => a.Process == "KeePass"));
+        Assert.DoesNotContain("KeePass", h.Model.Settings.ExcludedBundleIDs);
+        Assert.DoesNotContain(vm.ExcludedApps, a => a.Process == "KeePass");
+        Assert.Equal("Remove KeePass Password Safe", new ExcludedApp("KeePass", "KeePass Password Safe").RemoveTip);
+    }
+
+    [Fact]
+    public async Task AddingAnAppSavesItOnce()
+    {
+        var picks = new Queue<string?>([@"C:\Program Files\Vault\Vault.exe", @"C:\Other\VAULT.EXE", null]);
+        var (h, vm, _, _) = await Create(pickApp: () => picks.Dequeue());
+        using var _h = h;
+        vm.AddAppCommand.Execute(null);
+        vm.AddAppCommand.Execute(null);
+        vm.AddAppCommand.Execute(null);
+        Assert.Single(h.Model.Settings.ExcludedBundleIDs, p => p.Equals("Vault", StringComparison.OrdinalIgnoreCase));
+        Assert.Single(vm.ExcludedApps, a => a.Process == "Vault");
+    }
+
+    [Fact]
+    public async Task EmptyListShowsTheAlwaysSkippedHint()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        Assert.Equal("Password managers are always skipped.", vm.ExcludedHint);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        foreach (var app in vm.ExcludedApps.ToList()) vm.RemoveAppCommand.Execute(app);
+        Assert.Empty(h.Model.Settings.ExcludedBundleIDs);
+        Assert.Equal("No apps. Password managers are always skipped.", vm.ExcludedHint);
+        Assert.Contains(nameof(SettingsViewModel.ExcludedHint), changed);
+    }
+
+    [Fact]
+    public async Task BrowserAddressesToggleSaves()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        Assert.True(vm.BrowserAddresses);
+        vm.BrowserAddresses = false;
+        Assert.False(h.Model.Settings.BrowserAddresses);
+    }
+
+    [Fact]
+    public async Task LanguagesListed()
+    {
+        var (h, vm, _, _) = await Create(languages: ["English (United States)", "Deutsch (Deutschland)"]);
+        using var _h = h;
+        Assert.Equal("English (United States), Deutsch (Deutschland)", vm.OcrLanguagesText);
+    }
+
+    [Fact]
+    public async Task LanguagesHintWhenNoneInstalled()
+    {
+        var (h, vm, _, _) = await Create(languages: []);
+        using var _h = h;
+        Assert.Equal(SettingsViewModel.NoOcrLanguages, vm.OcrLanguagesText);
+    }
+
+    [Fact]
+    public async Task DeviceNameKeptAfterSignIn()
+    {
+        var (h, vm, _, _) = await Create(api: new FakeApi { Me = () => new Account("a@b.c", true) });
+        using var _h = h;
+        vm.Email = "a@b.c";
+        vm.Password = "pw";
+        vm.DeviceName = "Studio PC";
+        await vm.SignInCommand.ExecuteAsync(null);
+        Assert.Equal("Studio PC", h.Model.Settings.DeviceName);
+        var (h2, again, _, _) = await Create();
+        using var _h2 = h2;
+        h2.Model.Settings.DeviceName = "Studio PC";
+        Assert.Equal("Studio PC", new SettingsViewModel(h2.Model, new FakeLoginItem(), "C:\\x", _ => { }).DeviceName);
+        Assert.Equal(ApiClient.DefaultDeviceName, again.DeviceName);
     }
 }
