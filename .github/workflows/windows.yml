@@ -1,6 +1,7 @@
 # GitHub Actions template for Capture for Windows.
 # Copy to .github/workflows/windows.yml once windows/Capture.slnx exists (Phase 0).
-# Signing and Velopack packing are added in Phase 5, with secrets in the repo's Actions secrets.
+# Signing (Azure Artifact Signing, see docs/SIGNING.md) and Velopack packing are added in Phase 5,
+# with a service principal's AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET in Actions secrets.
 name: windows
 
 on:

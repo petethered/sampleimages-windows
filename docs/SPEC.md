@@ -41,7 +41,7 @@ Pete works with Claude over SSH, where screenshots can't be pasted. Capture turn
     Needs `client=windows` on the API first (CLAUDE.md, "No server access").
 11. **Settings window**, with the Mac's S3 tabs: Account, Capture, Shortcut, General. Launch at login lives here.
 12. **Drops onto the open flyout** (Phase 6) upload like Mac drops: files, browser images, addresses fetched under the same rules. The links are copied one per line.
-13. **Release** (its own phase): Velopack per-user installer with updates, Authenticode signing, x64 + ARM64. Download from capture.sampleimages.com, through a separate `latest-windows.json` next to the Mac's `latest.json`. The web download page then detects the OS (a web change made from the Mac session).
+13. **Release** (its own phase): Velopack per-user installer with updates, Authenticode signing through Azure Artifact Signing (set up; `SIGNING.md`), x64 + ARM64. Download from capture.sampleimages.com, through a separate `latest-windows.json` next to the Mac's `latest.json`. The web download page then detects the OS (a web change made from the Mac session).
 
 ## Out of v1
 

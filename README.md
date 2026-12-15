@@ -15,8 +15,11 @@ Start here:
 | `docs/PORTING.md` | Mac files and tests → Windows projects and tests |
 | `docs/DESIGN.md` | Flyout and settings design: tokens, layout, copy |
 | `docs/SETUP.md` | Tools, repo, credentials, first prompt |
+| `docs/SIGNING.md` | Azure Artifact Signing: account, tools, `bin/sign.ps1`, CI |
 | `bin/setup.ps1` | Checks the machine (`-Install` to winget the missing tools) |
 | `bin/check.ps1` | Build + tests + privacy log check |
+| `bin/sign.ps1` | Sign files with MEEZER LLC's certificate and verify |
+| `signing/metadata.json` | The signing account's endpoint, account and profile names |
 | `ci/windows.yml` | GitHub Actions template (x64 + ARM64) |
 
 Background: the feasibility report, https://claude.ai/artifact/C6dGSUiqbY8XnYHpaAyAtF.

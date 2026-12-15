@@ -1,0 +1,5 @@
+{
+  "Endpoint": "https://eus.codesigning.azure.net/",
+  "CodeSigningAccountName": "meezer-signing",
+  "CertificateProfileName": "meezer-public-cert"
+}

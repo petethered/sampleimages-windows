@@ -58,6 +58,13 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
     else { Write-Fail ".NET 10 SDK not found (have: $($sdks -join ', '))"; $failed++ }
 }
 
+# --- Signing tools (needed from Phase 5; warnings until then) -----------------------
+Write-Step 'signing tools (docs\SIGNING.md)'
+$st = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+if ($st) { Write-Ok "signtool: $($st.FullName)" } else { Write-Warn 'no x64 signtool.exe yet (Windows SDK, needed for Phase 5)' }
+if ((dotnet --list-runtimes 2>$null) -match 'Microsoft.NETCore.App 8\.') { Write-Ok '.NET 8 runtime present' } else { Write-Warn '.NET 8 runtime missing (the signing client needs it, Phase 5)' }
+if (Get-Command az -ErrorAction SilentlyContinue) { Write-Ok 'Azure CLI present' } else { Write-Warn 'Azure CLI missing (winget install -e --id Microsoft.AzureCLI, Phase 5)' }
+
 # --- GitHub sign-in -------------------------------------------------------------
 if (Get-Command gh -ErrorAction SilentlyContinue) {
     Write-Step 'GitHub CLI sign-in'

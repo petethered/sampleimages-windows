@@ -19,6 +19,8 @@ winget install --id Microsoft.DotNet.SDK.10 -e        # .NET 10 SDK (verify the 
 winget install --id Anthropic.ClaudeCode -e           # or: npm i -g @anthropic-ai/claude-code  (verify)
 ```
 
+For signing (Phase 5, see `SIGNING.md`): the Windows SDK (≥ 10.0.22621.755), the .NET 8 runtime, `Microsoft.Azure.ArtifactSigningClientTools` and `Microsoft.AzureCLI`.
+
 Optional: Visual Studio 2026 Community, with the ".NET desktop development" workload, for the XAML designer and debugger. The `dotnet` CLI alone is enough to build, test and run.
 
 ## 2. Get the repo
@@ -43,7 +45,7 @@ Make `credentials\` at the repo root. It's gitignored. Copy into it from the Mac
 | `id_rsa` | server access | **no**: API and server changes are made from the Mac session |
 | `b2.txt`, `postmark.txt`, `ably.txt` | server-side only | **no** |
 
-Signing secrets for releases (Phase 5) go into GitHub Actions secrets, not this folder.
+Signing needs no file here: it uses `az login` on this machine, or a service principal in GitHub Actions secrets (`SIGNING.md`).
 
 ## 4. Check
 

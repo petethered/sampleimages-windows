@@ -11,6 +11,7 @@ You are probably an agent on a Windows PC with this repo cloned. Read these firs
 5. `windows/docs/PORTING.md`: which Mac files and tests map to which Windows projects, and the test checklist.
 6. `windows/docs/DESIGN.md`: the flyout and settings design (tokens, layout, copy).
 7. `windows/docs/SETUP.md`: machine setup. Run `windows\bin\setup.ps1` before anything else.
+8. `windows/docs/SIGNING.md`: code signing (Azure Artifact Signing, `bin\sign.ps1`), needed from Phase 5.
 
 Background: the root `CLAUDE.md`, the design spec `docs/specs/2026-12-14-capture-design.md`, and `mac/CLAUDE.md`, which explains *why* the Mac app does things.
 
@@ -32,7 +33,7 @@ From the feasibility report (https://claude.ai/artifact/C6dGSUiqbY8XnYHpaAyAtF).
 | 2 | C# / WPF, or Tauri (Rust + web UI)? | C# on .NET 10, WPF, H.NotifyIcon |
 | 3 | Windows v1 without image tags (there's no built-in classifier), or server-side tagging for both apps? | No tags in v1 |
 | 4 | Ctrl+Shift+4 opens Snipping Tool (`ms-screenclip:`), which puts the result on the clipboard, or our own overlay (+2–3 days)? | Snipping Tool in v1 |
-| 5 | Signing: Azure Trusted Signing for MEEZER LLC, or an OV certificate? | Azure Trusted Signing |
+| 5 | ~~Signing~~ **Settled 2026-12-14:** Azure Artifact Signing is set up for MEEZER LLC (account `meezer-signing`, profile `meezer-public-cert`). See `docs/SIGNING.md`. | — |
 | 6 | ARM64 at launch? Who uses it besides Pete? | x64 + ARM64 |
 | 7 | Device platform as an API field (database change), or neutral wording? | Add a `platform` field |
 
@@ -75,6 +76,7 @@ Keep `Capture.Core` free of Windows APIs. Each OS-bound piece goes behind an int
 windows\bin\setup.ps1             # check the machine (add -Install to winget-install what's missing) → SUMMARY
 windows\bin\check.ps1             # build Release + run all tests + the privacy log check → SUMMARY
 windows\bin\check.ps1 -Filter Multipart   # one test class
+windows\bin\sign.ps1 <files>              # sign with MEEZER LLC's certificate and verify (docs/SIGNING.md)
 dotnet run --project windows\src\Capture.App   # run the app
 ```
 
