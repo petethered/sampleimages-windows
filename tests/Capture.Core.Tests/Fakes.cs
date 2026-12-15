@@ -33,6 +33,8 @@ public sealed class StubHandler(params StubReply[] replies) : HttpMessageHandler
     {
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var h in request.Headers) headers[h.Key] = string.Join(",", h.Value);
+        // User-Agent's parts go on the wire separated by spaces, not commas.
+        if (request.Headers.UserAgent.Count > 0) headers["User-Agent"] = request.Headers.UserAgent.ToString();
         if (request.Content is not null)
             foreach (var h in request.Content.Headers) headers[h.Key] = string.Join(",", h.Value);
         var body = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(ct);
