@@ -27,7 +27,7 @@ Pete works with Claude over SSH, where screenshots can't be pasted. Capture turn
    - the foreground app (process and product name);
    - window title;
    - time;
-   - browser address, best effort through UI Automation, with a setting to turn it off.
+   - browser address, best effort through UI Automation, with a setting to turn it off. Chrome and Edge show addresses without the scheme, so one read without it is taken as https (http for localhost and IP addresses): an http-only page can be recorded as https.
 8. **OCR** through `Windows.Media.Ocr`, sent as the capture's text. Tags are out (decision 3).
 9. **Hotkey:**
    - Ctrl+Shift+4 by default, with a recorder in Settings;

@@ -26,6 +26,9 @@
     <CornerRadius x:Key="RadiusCard">9</CornerRadius>
 
     <!-- Sizes -->
+    <sys:Double x:Key="ChipButton">18</sys:Double>
+    <sys:Double x:Key="ChipIconSize">9</sys:Double>
+    <sys:Double x:Key="SettingsFieldWidth">300</sys:Double>
     <sys:Double x:Key="FlyoutWidth">380</sys:Double>
     <sys:Double x:Key="HeroHeight">196</sys:Double>
     <sys:Double x:Key="RowHeight">48</sys:Double>

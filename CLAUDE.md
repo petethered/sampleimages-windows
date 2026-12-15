@@ -17,7 +17,7 @@ Background: the root `CLAUDE.md`, the design spec `docs/specs/2026-12-14-capture
 
 ## Status
 
-Phases 0–1 are built (2026-12-14): `docs/plans/2026-12-14-capture-windows.md`, all 20 tasks, verified live with test@example.com. The progress ledger with every ruling is `.superpowers/sdd/2026-12-14-capture-windows/progress.md` (git-ignored); `git log` is the record. Next: the manual checks that need a person (Snipping Tool, Win+PrtScn, offline, sleep, Task Manager), then the Phase 2 plan.
+Phases 0–1 are built (2026-12-14): `docs/plans/2026-12-14-capture-windows.md`, verified live with test@example.com. Phase 2 (browser addresses, OCR, editable excluded apps) is built: `docs/plans/2026-12-14-capture-windows-phase2.md`. Rulings are in the git-ignored ledgers under `.superpowers/sdd/`; `git log` is the record. Still waiting on a person: the manual checks (Snipping Tool, Win+PrtScn, offline, sleep, Task Manager).
 
 ## Decisions (confirmed with Pete, 2026-12-14)
 

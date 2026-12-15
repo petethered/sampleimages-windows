@@ -24,7 +24,8 @@ public class SettingsViewModelTests
         var login = new FakeLoginItem();
         var opened = new List<string>();
         var vm = new SettingsViewModel(h.Model, login, @"C:\Users\test\AppData\Local\Capture", opened.Add, home: @"C:\Users\test",
-            pickApp: pickApp, appName: p => p == "KeePass" ? "KeePass Password Safe" : p + ".exe", ocrLanguages: languages ?? ["English (United States)"]);
+            pickApp: pickApp, appName: p => p == "KeePass" ? "KeePass Password Safe" : null, ocrLanguages: languages ?? ["English (United States)"]);
+        await vm.NamesLoaded;
         return (h, vm, login, opened);
     }
 
@@ -164,7 +165,8 @@ public class SettingsViewModelTests
         var (h, vm, _, _) = await Create();
         using var _h = h;
         Assert.Contains(vm.ExcludedApps, a => a.Process == "KeePass" && a.Name == "KeePass Password Safe");
-        Assert.Contains(vm.ExcludedApps, a => a.Process == "Bitwarden" && a.Name == "Bitwarden.exe");
+        Assert.Contains(vm.ExcludedApps, a => a.Process == "Bitwarden" && a.Name == "Bitwarden" && !a.Found);
+        Assert.True(vm.ExcludedApps.Single(a => a.Process == "KeePass").Found);
     }
 
     [Fact]
@@ -175,7 +177,7 @@ public class SettingsViewModelTests
         vm.RemoveAppCommand.Execute(vm.ExcludedApps.Single(a => a.Process == "KeePass"));
         Assert.DoesNotContain("KeePass", h.Model.Settings.ExcludedBundleIDs);
         Assert.DoesNotContain(vm.ExcludedApps, a => a.Process == "KeePass");
-        Assert.Equal("Remove KeePass Password Safe", new ExcludedApp("KeePass", "KeePass Password Safe").RemoveTip);
+        Assert.Equal("Remove KeePass Password Safe", new ExcludedApp("KeePass", "KeePass Password Safe", true).RemoveTip);
     }
 
     [Fact]
@@ -184,9 +186,9 @@ public class SettingsViewModelTests
         var picks = new Queue<string?>([@"C:\Program Files\Vault\Vault.exe", @"C:\Other\VAULT.EXE", null]);
         var (h, vm, _, _) = await Create(pickApp: () => picks.Dequeue());
         using var _h = h;
-        vm.AddAppCommand.Execute(null);
-        vm.AddAppCommand.Execute(null);
-        vm.AddAppCommand.Execute(null);
+        await vm.AddAppCommand.ExecuteAsync(null);
+        await vm.AddAppCommand.ExecuteAsync(null);
+        await vm.AddAppCommand.ExecuteAsync(null);
         Assert.Single(h.Model.Settings.ExcludedBundleIDs, p => p.Equals("Vault", StringComparison.OrdinalIgnoreCase));
         Assert.Single(vm.ExcludedApps, a => a.Process == "Vault");
     }
@@ -246,5 +248,18 @@ public class SettingsViewModelTests
         h2.Model.Settings.DeviceName = "Studio PC";
         Assert.Equal("Studio PC", new SettingsViewModel(h2.Model, new FakeLoginItem(), "C:\\x", _ => { }).DeviceName);
         Assert.Equal(ApiClient.DefaultDeviceName, again.DeviceName);
+    }
+
+    [Fact]
+    public async Task NamesAreLookedUpInTheBackground()
+    {
+        // Opening Settings must not wait on process and registry lookups.
+        using var h = await AppHarness.CreateAsync(null, null);
+        using var gate = new ManualResetEventSlim(false);
+        var vm = new SettingsViewModel(h.Model, new FakeLoginItem(), "C:\\x", _ => { }, appName: p => { gate.Wait(); return "Named " + p; });
+        Assert.Equal("KeePass", vm.ExcludedApps.Single(a => a.Process == "KeePass").Name);
+        gate.Set();
+        await vm.NamesLoaded;
+        Assert.Equal("Named KeePass", vm.ExcludedApps.Single(a => a.Process == "KeePass").Name);
     }
 }

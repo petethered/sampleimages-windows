@@ -1,16 +1,8 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using Capture.Core;
 using Capture.Core.Inputs;
 
 namespace Capture.App.Platform;
-
-/// <summary>Reads a browser window's address bar. Slow, and may block: never call it on the UI thread.</summary>
-public interface IAddressBar
-{
-    /// <summary>The address bar's text, as shown, or null.</summary>
-    string? Read(nint window);
-}
 
 /// <summary>
 /// The foreground app, its window title and, for browsers, the page address at the moment of
@@ -25,8 +17,12 @@ public sealed class ContextReader : IContextReader
     readonly IAddressBar? addresses;
     readonly Func<bool> enabled;
     readonly TimeSpan timeout;
-    /// <summary>1 while an address read runs: a hung browser then costs one thread, not one per capture.</summary>
-    int reading;
+    readonly Lock gate = new();
+    /// <summary>
+    /// The address read under way. Only one runs at a time, so a hung browser costs one thread, not
+    /// one per capture; a capture that finds one running waits for it, then reads its own.
+    /// </summary>
+    Task<string?>? current;
 
     /// <summary>App and window title only, no addresses.</summary>
     public ContextReader() : this(null, () => false, DefaultTimeout) { }
@@ -63,19 +59,27 @@ public sealed class ContextReader : IContextReader
 
     async Task<CaptureContext> WithAddressAsync(CaptureContext basic, IAddressBar bar, nint window, CancellationToken ct)
     {
-        if (Interlocked.CompareExchange(ref reading, 1, 0) != 0)
-        {
-            Log.Info("page lookup skipped: the last one hasn't finished");
-            return basic;
-        }
-        var read = Task.Run(() =>
-        {
-            try { return bar.Read(window); }
-            finally { Volatile.Write(ref reading, 0); }
-        }, CancellationToken.None);
+        var clock = Stopwatch.StartNew();
         try
         {
-            return basic with { Url = BrowserAddress.WebUrl(await read.WaitAsync(timeout, ct)) };
+            Task<string?>? read = null, busy;
+            lock (gate)
+            {
+                busy = current is { IsCompleted: false } running ? running : null;
+                if (busy is null) read = current = Task.Run(() => bar.Read(window), CancellationToken.None);
+            }
+            if (busy is not null)
+            {
+                await ((Task)busy).ContinueWith(_ => { }, TaskScheduler.Default).WaitAsync(timeout, ct);
+                lock (gate)
+                {
+                    if (current is { IsCompleted: false }) return basic;
+                    read = current = Task.Run(() => bar.Read(window), CancellationToken.None);
+                }
+            }
+            var remaining = timeout - clock.Elapsed;
+            if (remaining <= TimeSpan.Zero) return basic;
+            return basic with { Url = BrowserAddress.WebUrl(await read!.WaitAsync(remaining, ct)) };
         }
         catch (TimeoutException)
         {
@@ -91,40 +95,16 @@ public sealed class ContextReader : IContextReader
     }
 
     /// <summary>
-    /// A process as a <see cref="FrontApp"/>: its name, and the executable's description ("Microsoft
-    /// Edge", "Windows Explorer"), which reads better than its product name ("Microsoft® Windows®
-    /// Operating System" for many). Elevated processes may not open: then only the name is known.
+    /// A process as a <see cref="FrontApp"/>: its name and readable name. Elevated processes may not
+    /// open: then only the name is known.
     /// </summary>
     internal static FrontApp? Describe(int pid, string? title, nint window = 0)
     {
         try
         {
             using var process = Process.GetProcessById(pid);
-            return new FrontApp(process.ProcessName, DisplayName(process), title, window);
+            return new FrontApp(process.ProcessName, AppNames.FromProcess(process), title, window);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return null; }
     }
-
-    /// <summary>The executable's description, then its product name; null when the process won't open.</summary>
-    internal static string? DisplayName(Process process)
-    {
-        try
-        {
-            if (process.MainModule?.FileName is { } path) return DisplayName(path);
-        }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
-        return null;
-    }
-
-    internal static string? DisplayName(string exePath)
-    {
-        try
-        {
-            var info = FileVersionInfo.GetVersionInfo(exePath);
-            return NonBlank(info.FileDescription) ?? NonBlank(info.ProductName);
-        }
-        catch (Exception e) when (e is FileNotFoundException or ArgumentException) { return null; }
-    }
-
-    static string? NonBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

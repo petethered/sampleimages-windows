@@ -60,6 +60,16 @@ public class ImageAnalyzerTests
     }
 
     [Fact]
+    public async Task LineAcrossATileEdgeIsReadOnce()
+    {
+        RequireOcr();
+        // The first tile ends at the engine's limit: this line is cut by it, and read whole in the next tile.
+        var max = (int)Windows.Media.Ocr.OcrEngine.MaxImageDimension;
+        var result = await ocr.AnalyzeAsync(Text("Straddling line here", width: 900, height: max + 2000, top: max - 20), CancellationToken.None);
+        Assert.Equal(["Straddling line here"], result.Ocr.Split('\n'));
+    }
+
+    [Fact]
     public void InstalledLanguagesAreListed()
     {
         RequireOcr();

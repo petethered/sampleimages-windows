@@ -97,7 +97,7 @@ public class CaptureContextTests
     [Fact]
     public async Task NonURLOutputDropped()
     {
-        foreach (var reply in new[] { "", "missing value", "file:///etc/passwd", "javascript:alert(1)", "search words", "localhost" })
+        foreach (var reply in new[] { "", "missing value", "file:///etc/passwd", "javascript:alert(1)", "search words", "bob@example.com" })
             Assert.True((await Reader(new FakeAddressBar(reply)).ReadAsync(Edge, CancellationToken.None)).Url is null, reply);
     }
 
@@ -127,6 +127,20 @@ public class CaptureContextTests
         await bar.Finished.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await Task.Delay(50);
         Assert.Equal("https://example.com", (await reader.ReadAsync(Edge, CancellationToken.None)).Url);
+    }
+
+    [Fact]
+    public async Task BusyReadIsWaitedFor()
+    {
+        // A duplicate copy's read is still running when a new image arrives: the new one waits for it, then reads.
+        var bar = new FakeAddressBar("https://example.com", TimeSpan.FromMilliseconds(150));
+        var reader = Reader(bar, TimeSpan.FromSeconds(2));
+        using var cancel = new CancellationTokenSource();
+        var abandoned = reader.ReadAsync(Edge, cancel.Token);
+        cancel.Cancel();
+        await abandoned;
+        Assert.Equal("https://example.com", (await reader.ReadAsync(Edge, CancellationToken.None)).Url);
+        Assert.Equal(2, bar.Calls);
     }
 
     [Fact]

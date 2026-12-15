@@ -25,8 +25,3 @@ public interface IImageAnalyzer
     Task<ImageAnalysis> AnalyzeAsync(byte[] image, CancellationToken ct);
 }
 
-/// <summary>Phase 1: no OCR yet, and no tags on Windows (decision 3).</summary>
-public sealed class NoAnalysis : IImageAnalyzer
-{
-    public Task<ImageAnalysis> AnalyzeAsync(byte[] image, CancellationToken ct) => Task.FromResult(ImageAnalysis.Empty);
-}

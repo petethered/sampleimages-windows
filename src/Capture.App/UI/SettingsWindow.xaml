@@ -232,7 +232,9 @@
                                     <Border Margin="0,0,6,6" Padding="8,2,2,2" CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock FontSize="{StaticResource MetaSize}" VerticalAlignment="Center" Text="{Binding Name}" />
-                                            <Button Style="{StaticResource IconButton}" Width="18" Height="18" FontSize="9" Margin="4,0,0,0" Background="Transparent"
+                                            <TextBlock FontSize="{StaticResource MetaSize}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding Note}"
+                                                       Visibility="{Binding Note, Converter={StaticResource Shown}}" />
+                                            <Button Style="{StaticResource IconButton}" Width="{StaticResource ChipButton}" Height="{StaticResource ChipButton}" FontSize="{StaticResource ChipIconSize}" Margin="4,0,0,0" Background="Transparent"
                                                     Content="&#xE711;" ToolTip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveTip}"
                                                     Command="{Binding DataContext.RemoveAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}" />
@@ -241,7 +243,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button HorizontalAlignment="Left" Padding="12,3" Content="Add app…" Command="{Binding AddAppCommand}" />
+                        <Button HorizontalAlignment="Left" Padding="12,3" Margin="0,4,0,0" Content="Add app…" Command="{Binding AddAppCommand}" />
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding ExcludedHint}" />
                     </StackPanel>
                 </DockPanel>
@@ -267,7 +269,7 @@
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Your captures" />
                     <StackPanel>
-                        <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0,3" Width="300" Text="{Binding DataFolderDisplay, Mode=OneWay}" />
+                        <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0,3" Width="{StaticResource SettingsFieldWidth}" Text="{Binding DataFolderDisplay, Mode=OneWay}" />
                         <Button HorizontalAlignment="Left" Padding="12,3" Margin="0,4,0,0" Content="Show in File Explorer" Command="{Binding ShowInExplorerCommand}" />
                         <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.DataHint}" />
                     </StackPanel>
@@ -275,7 +277,7 @@
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Text recognition" />
                     <StackPanel>
-                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Width="300" HorizontalAlignment="Left" Text="{Binding OcrLanguagesText}" />
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Width="{StaticResource SettingsFieldWidth}" HorizontalAlignment="Left" Text="{Binding OcrLanguagesText}" />
                         <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.OcrHint}" />
                     </StackPanel>
                 </DockPanel>

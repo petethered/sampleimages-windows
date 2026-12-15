@@ -122,7 +122,8 @@ public partial class App : Application
     {
         if (model is null) return;
         settingsWindow ??= new SettingsWindow(new SettingsViewModel(model, LoginItem.ForCurrentUser(), root, OpenFolder,
-            pickApp: PickApp, appName: AppNames.Describe, ocrLanguages: WindowsOcr.InstalledLanguages()));
+            pickApp: PickApp, appName: AppNames.ForProcessName,
+            ocrLanguages: WindowsOcr.ActiveLanguage() is { } language ? [language] : []));
         settingsWindow.ShowAndActivate();
     }
 

@@ -39,7 +39,7 @@ About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` a
 | `Hotkey/GlobalHotkey.swift` | `Platform/GlobalHotkey.cs`: `RegisterHotKey` on the hidden HWND | `IGlobalHotkey` | |
 | `Image/ImageAnalyzer.swift` (Vision OCR) | `Platform/WindowsOcr.cs`: `OcrEngine.TryCreateFromUserProfileLanguages`, with tiles for tall images | `IImageAnalyzer` | `ImageAnalyzerTests`: keep the text-joining rules, skip the Vision-only ones |
 | `Image/ImageNormalizer.swift` | `Platform/WicImageNormalizer.cs`: WIC decode, fix DIB alpha, PNG encode, pixel hash over BGRA32 | `IImageNormalizer` | `ImageNormalizerTests`; the hash only has to match within one client |
-| `Inputs/CaptureContext.swift` | `Platform/ContextReader.cs`: `GetForegroundWindow`, `GetWindowText`, process → product name; UI Automation for the browser address (timeout 300 ms **(tune)**) | `IContextReader` | `CaptureContextTests` |
+| `Inputs/CaptureContext.swift` | `Platform/ContextReader.cs`: `GetForegroundWindow`, `GetWindowText`, process → product name; UI Automation for the browser address: Chromium's omnibox (`OmniboxViewViews`) or Firefox's `urlbar-input`, timeout 1 s (tuned: a cold Chrome tree is slow), one read at a time | `IContextReader` | `CaptureContextTests` |
 | `Auth/TokenStore.swift` | `Platform/CredentialTokenStore.cs`: `CredWrite`/`CredRead`, target `com.meezer.capturesampleimages` | `ITokenStore` | `TokenStoreTests` |
 | `Capture/HUD.swift` | `UI/Hud.xaml`: `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, fades out | — | |
 | `Capture/MenuView.swift`, `LatestCard.swift`, `CaptureRow.swift`, `Components.swift` | `UI/Flyout.xaml` + view models | — | DESIGN.md |

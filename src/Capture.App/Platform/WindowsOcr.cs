@@ -27,7 +27,7 @@ public sealed class WindowsOcr : IImageAnalyzer
     {
         try
         {
-            var engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? FirstInstalled();
+            var engine = Engine();
             if (engine is null) return ImageAnalysis.Empty;
 
             using var stream = new InMemoryRandomAccessStream();
@@ -36,9 +36,10 @@ public sealed class WindowsOcr : IImageAnalyzer
             var decoder = await BitmapDecoder.CreateAsync(stream).AsTask(ct);
             int width = (int)decoder.PixelWidth, height = (int)decoder.PixelHeight;
             var lines = new List<string>();
-            var first = true;
-            foreach (var tile in OcrTiles.Plan(width, height, (int)OcrEngine.MaxImageDimension))
+            var tiles = OcrTiles.Plan(width, height, (int)OcrEngine.MaxImageDimension);
+            for (var i = 0; i < tiles.Count; i++)
             {
+                var tile = tiles[i];
                 ct.ThrowIfCancellationRequested();
                 var scaledWidth = (uint)Math.Max(1, Math.Round(width * tile.Scale));
                 var transform = new BitmapTransform
@@ -52,12 +53,7 @@ public sealed class WindowsOcr : IImageAnalyzer
                     transform, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage).AsTask(ct);
                 var result = await engine.RecognizeAsync(bitmap).AsTask(ct);
                 foreach (var line in result.Lines)
-                {
-                    // A line wholly inside the overlap was read whole at the bottom of the tile before.
-                    if (!first && line.Words.Count > 0 && line.Words.Max(w => w.BoundingRect.Bottom) <= OcrTiles.Overlap) continue;
-                    lines.Add(line.Text);
-                }
-                first = false;
+                    if (OwnedBy(line, tile, first: i == 0, last: i == tiles.Count - 1)) lines.Add(line.Text);
             }
             return new ImageAnalysis(string.Join("\n", lines), []);
         }
@@ -68,6 +64,26 @@ public sealed class WindowsOcr : IImageAnalyzer
             return ImageAnalysis.Empty;
         }
     }
+
+    /// <summary>
+    /// Neighbouring tiles share an overlap band: each line belongs to the tile where its middle is
+    /// away from the shared edge, so a line cut by one tile's edge is taken whole from the other.
+    /// </summary>
+    static bool OwnedBy(OcrLine line, OcrTile tile, bool first, bool last)
+    {
+        if (line.Words.Count == 0) return false;
+        var middle = (line.Words.Min(w => w.BoundingRect.Top) + line.Words.Max(w => w.BoundingRect.Bottom)) / 2;
+        return (first || middle >= OcrTiles.Overlap / 2.0) && (last || middle < tile.Height - OcrTiles.Overlap / 2.0);
+    }
+
+    /// <summary>The language text is read in (the first of the user's languages with OCR), or null.</summary>
+    public static string? ActiveLanguage()
+    {
+        try { return Engine()?.RecognizerLanguage.DisplayName; }
+        catch (COMException) { return null; }
+    }
+
+    static OcrEngine? Engine() => OcrEngine.TryCreateFromUserProfileLanguages() ?? FirstInstalled();
 
     /// <summary>When none of the user's languages has OCR, any installed OCR language beats none.</summary>
     static OcrEngine? FirstInstalled() =>

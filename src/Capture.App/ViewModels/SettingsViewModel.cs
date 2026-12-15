@@ -19,28 +19,30 @@ public sealed partial class SettingsViewModel : ObservableObject
     public const string PinHint = "Pin Capture so it's always in the taskbar corner: drag its icon out of the ^ overflow next to the clock.";
     public const string AlwaysSkippedHint = "Password managers are always skipped.";
     public const string NoAppsHint = "No apps. Password managers are always skipped.";
-    public const string BrowserHint = "Edge, Chrome, Firefox, Brave, Vivaldi, Opera and Arc. Turn off to send only the app and window title.";
+    public const string BrowserHint = "Works with Edge, Chrome, Firefox and most other browsers. Turn this off to keep only the app and window title.";
     public const string NoOcrLanguages = "No text-recognition languages are installed. Add one in Windows Settings → Time & language → Language & region.";
-    public const string OcrHint = "Text in your captures is read on this PC with these languages, so you can search it.";
+    public const string OcrHint = "Text in your captures is read on this PC in this language, so you can search for it.";
 
     readonly AppModel model;
     readonly ILoginItem login;
     readonly Action<string> openFolder;
     readonly string home;
     readonly Func<string?> pickApp;
-    readonly Func<string, string> appName;
+    readonly Func<string, string?> appName;
     readonly IReadOnlyList<string> ocrLanguages;
 
     /// <param name="pickApp">Asks for an app (a .exe path); null when the user cancels.</param>
-    /// <param name="appName">A process name's display name.</param>
+    /// <param name="appName">A process name's display name, or null when the app isn't found; slow, so it runs in the background.</param>
+    /// <param name="ocrLanguages">The language(s) OCR reads in.</param>
     public SettingsViewModel(AppModel model, ILoginItem login, string dataFolder, Action<string> openFolder, string? home = null,
-        Func<string?>? pickApp = null, Func<string, string>? appName = null, IReadOnlyList<string>? ocrLanguages = null)
+        Func<string?>? pickApp = null, Func<string, string?>? appName = null, IReadOnlyList<string>? ocrLanguages = null)
     {
         this.model = model; this.login = login; this.openFolder = openFolder;
         this.pickApp = pickApp ?? (() => null);
-        this.appName = appName ?? (p => p + ".exe");
+        this.appName = appName ?? (_ => null);
         this.ocrLanguages = ocrLanguages ?? [];
-        ExcludedApps = [.. model.Settings.ExcludedBundleIDs.Select(p => new ExcludedApp(p, this.appName(p)))];
+        ExcludedApps = [.. model.Settings.ExcludedBundleIDs.Select(p => new ExcludedApp(p, p, Found: true))];
+        NamesLoaded = LoadNamesAsync();
         DeviceName = model.Settings.DeviceName ?? ApiClient.DefaultDeviceName;
         this.home = home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         DataFolder = dataFolder;
@@ -114,16 +116,34 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<ExcludedApp> ExcludedApps { get; }
 
+    /// <summary>Done once every app's readable name has been looked up (tests wait on it).</summary>
+    public Task NamesLoaded { get; }
+
+    async Task LoadNamesAsync()
+    {
+        var processes = ExcludedApps.Select(a => a.Process).ToList();
+        var names = await Task.Run(() => processes.Select(p => (Process: p, Name: appName(p))).ToList());
+        foreach (var (process, name) in names)
+        {
+            var i = IndexOf(process);
+            if (i >= 0) ExcludedApps[i] = new ExcludedApp(process, name ?? process, name is not null);
+        }
+    }
+
     public string ExcludedHint => ExcludedApps.Count == 0 ? NoAppsHint : AlwaysSkippedHint;
 
+    /// <summary>Saved at once; its readable name follows from a background lookup.</summary>
     [RelayCommand]
-    void AddApp()
+    async Task AddAppAsync()
     {
         if (pickApp() is not { Length: > 0 } path) return;
         var process = Path.GetFileNameWithoutExtension(path);
         if (process.Length == 0 || ExcludedApps.Any(a => string.Equals(a.Process, process, StringComparison.OrdinalIgnoreCase))) return;
-        ExcludedApps.Add(new ExcludedApp(process, appName(process)));
+        ExcludedApps.Add(new ExcludedApp(process, process, Found: true));
         SaveExcluded();
+        var name = await Task.Run(() => appName(process));
+        var i = IndexOf(process);
+        if (i >= 0 && name is not null) ExcludedApps[i] = new ExcludedApp(process, name, true);
     }
 
     [RelayCommand]
@@ -131,6 +151,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (ExcludedApps.Remove(app)) SaveExcluded();
     }
+
+    int IndexOf(string process) => ExcludedApps.ToList().FindIndex(a => a.Process == process);
 
     void SaveExcluded()
     {
@@ -204,7 +226,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 }
 
 /// <summary>An app in "Never capture from": the process name that's stored, and the name that's shown.</summary>
-public sealed record ExcludedApp(string Process, string Name)
+/// <param name="Found">False when the app wasn't found on this PC (it's still skipped if it appears).</param>
+public sealed record ExcludedApp(string Process, string Name, bool Found)
 {
     public string RemoveTip => $"Remove {Name}";
+    /// <summary>Shown after the name: " · not found" when the app isn't on this PC.</summary>
+    public string? Note => Found ? null : " · not found";
 }
