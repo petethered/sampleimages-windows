@@ -40,8 +40,15 @@ public class KeyComboTests
         Assert.NotNull(KeyCombo.From(Vk4, ModifierKeys.Windows));
     }
 
-    [Fact(Skip = "phase 4: the shortcut recorder reads key events")]
-    public void FromKeyEvent() { }
+    [Fact]
+    public void FromKeyEvent()
+    {
+        // Holding a modifier alone fires key events for it: those aren't shortcuts.
+        foreach (var vk in new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5 })
+            Assert.Null(KeyCombo.FromKeyEvent(vk, ModifierKeys.Control | ModifierKeys.Shift));
+        Assert.Equal(KeyCombo.Default, KeyCombo.FromKeyEvent(Vk4, ModifierKeys.Control | ModifierKeys.Shift));
+        Assert.Null(KeyCombo.FromKeyEvent(Vk4, ModifierKeys.Shift));
+    }
 
     [Fact]
     public void SettingsHotkeyDefaultsAndPersists()

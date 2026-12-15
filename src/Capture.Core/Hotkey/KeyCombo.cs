@@ -32,6 +32,10 @@ public readonly record struct KeyCombo(
         return combo.IsValid ? combo : null;
     }
 
+    /// <summary>The combo for a recorder key press; null for a modifier key on its own (Ctrl held alone) or no Ctrl, Alt or Win.</summary>
+    public static KeyCombo? FromKeyEvent(int virtualKey, ModifierKeys modifiers) =>
+        virtualKey is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or (>= 0xA0 and <= 0xA5) ? null : From(virtualKey, modifiers);
+
     /// <summary>Like "Ctrl+Shift+4": Ctrl, Alt, Shift, Win, then the key.</summary>
     [JsonIgnore]
     public string Display
