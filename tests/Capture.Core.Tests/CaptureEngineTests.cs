@@ -466,4 +466,36 @@ public class CaptureEngineTests
         Assert.Equal("Uploading… the link will be copied when it's done", HudMessages.DropUploading);
         Assert.Equal("Signed out. Sign in again to upload.", HudMessages.SignedOut);
     }
+
+    [Fact]
+    public async Task ContextReadStartsBeforeNormalizing()
+    {
+        // The address must come from the page in front at copy time, not after a slow decode.
+        using var h = await EngineHarness.CreateAsync();
+        var normalizer = new OrderedNormalizer();
+        var context = new OrderedContext(normalizer);
+        var engine = new CaptureEngine(h.Settings, h.Store, h.Queue, h.Api, normalizer, new FakeAnalyzer(), context, h.Writer, h.Time);
+        await engine.IngestAsync(EngineHarness.Png, CaptureSource.Clipboard, EngineHarness.Terminal, null);
+        Assert.False(context.NormalizedFirst);
+    }
+
+    sealed class OrderedNormalizer : Capture.Core.Image.IImageNormalizer
+    {
+        readonly FakeNormalizer inner = new();
+        public volatile bool Ran;
+        public Capture.Core.Image.NormalizedImage? Normalize(byte[] data) { Ran = true; return inner.Normalize(data); }
+        public byte[] Thumbnail(byte[] normalized) => inner.Thumbnail(normalized);
+        public byte[] ToPng(byte[] data) => inner.ToPng(data);
+    }
+
+    sealed class OrderedContext(OrderedNormalizer normalizer) : IContextReader
+    {
+        public bool? NormalizedFirst;
+        public FrontApp? Frontmost() => null;
+        public Task<CaptureContext> ReadAsync(FrontApp? app, CancellationToken ct)
+        {
+            NormalizedFirst = normalizer.Ran;
+            return Task.FromResult(new CaptureContext(null, null, null));
+        }
+    }
 }

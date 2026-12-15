@@ -92,4 +92,14 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(FolderWatchMode.Auto, s.FolderWatch);
         Assert.Equal(HotkeyCopies.DefaultLink, s.ControlShift4Copies);
     }
+
+    [Fact]
+    public void BrowserAddressesDefaultsOnAndRoundTrips()
+    {
+        var path = FreshPath();
+        var s = AppSettings.Load(path);
+        Assert.True(s.BrowserAddresses);
+        s.BrowserAddresses = false;
+        Assert.False(AppSettings.Load(path).BrowserAddresses);
+    }
 }

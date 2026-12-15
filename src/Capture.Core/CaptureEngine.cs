@@ -70,26 +70,31 @@ public sealed class CaptureEngine
     public async Task<Guid?> IngestAsync(byte[] data, CaptureSource source, FrontApp? frontmost, string? filename, bool markedScreenshot = false)
     {
         var now = time.GetUtcNow();
+        // Read the context first, while the page that was copied from is most likely still in front;
+        // it's dropped if the bytes turn out to be no new image.
+        using var contextCancel = new CancellationTokenSource();
+        var pendingContext = context.ReadAsync(frontmost, contextCancel.Token);
         var normalized = await Task.Run(() => normalizer.Normalize(data));
         if (normalized is null)
         {
+            contextCancel.Cancel();
             Log.Info("ignored a capture that isn't a usable image ({N} bytes)", data.Length);
             return null;
         }
         if (store.FindByPixelHash(normalized.PixelHash) is { } existing)
         {
+            contextCancel.Cancel();
             if (source == CaptureSource.Hotkey) await CopyExistingForHotkeyAsync(existing);
             if (source == CaptureSource.Folder) await MarkAsScreenshotAsync(existing, filename);
             return existing.Id;
         }
         lock (gate)
-            if (!inFlight.Add(normalized.PixelHash)) return null;
+            if (!inFlight.Add(normalized.PixelHash)) { contextCancel.Cancel(); return null; }
         try
         {
             // Another ingest of these pixels may have finished between the lookup and the claim.
-            if (store.FindByPixelHash(normalized.PixelHash) is { } landed) return landed.Id;
+            if (store.FindByPixelHash(normalized.PixelHash) is { } landed) { contextCancel.Cancel(); return landed.Id; }
 
-            var pendingContext = context.ReadAsync(frontmost, CancellationToken.None);
             var (thumb, analysis) = await Task.Run(async () =>
                 (normalizer.Thumbnail(normalized.Data), await analyzer.AnalyzeAsync(normalized.Data, CancellationToken.None)));
             var ctx = await pendingContext;

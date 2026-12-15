@@ -35,6 +35,7 @@ public sealed class AppSettings
     KeyCombo? hotkey = KeyCombo.Default;
     SettingsTab tab = SettingsTab.Account;
     bool firstRunDone;
+    bool browserAddresses = true;
 
     AppSettings(string path) => this.path = path;
 
@@ -51,6 +52,8 @@ public sealed class AppSettings
     public SettingsTab SettingsTab { get => tab; set { tab = value; Save(); } }
     /// <summary>The first-run pin hint has been shown (Windows only).</summary>
     public bool FirstRunDone { get => firstRunDone; set { firstRunDone = value; Save(); } }
+    /// <summary>Read the page address from browsers through UI Automation (Windows only).</summary>
+    public bool BrowserAddresses { get => browserAddresses; set { browserAddresses = value; Save(); } }
 
     public static AppSettings Load(string path)
     {
@@ -66,6 +69,7 @@ public sealed class AppSettings
         s.excluded = Read<string[]>(json, "excludedBundleIDs") ?? DefaultExcludedApps;
         s.tab = ReadEnum(json, "settingsTab", SettingsTab.Account);
         s.firstRunDone = Read<bool?>(json, "firstRunDone") ?? false;
+        s.browserAddresses = Read<bool?>(json, "browserAddresses") ?? true;
         s.hotkey = json["hotkey"] switch
         {
             null => KeyCombo.Default,
@@ -86,6 +90,7 @@ public sealed class AppSettings
             ["hotkey"] = hotkey is { } k ? JsonSerializer.SerializeToNode(k) : "",
             ["settingsTab"] = Camel(tab),
             ["firstRunDone"] = firstRunDone,
+            ["browserAddresses"] = browserAddresses,
         };
         if (ApiBase != DefaultApiBase) json["apiBase"] = ApiBase.ToString();
         try

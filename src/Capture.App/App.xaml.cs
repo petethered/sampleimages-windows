@@ -84,7 +84,7 @@ public partial class App : Application
         var store = await LocalStore.OpenAsync(root);
         var queue = new UploadQueue(store, api, TimeProvider.System);
         hidden = new HiddenWindow();
-        var context = new ContextReader();
+        var context = new ContextReader(new UiaAddressBar(), () => settings.BrowserAddresses, ContextReader.DefaultTimeout);
         var clipboard = new Win32Clipboard(() => hidden.Handle);
         var listener = new ClipboardListener(clipboard, context, () => settings.ExcludedBundleIDs);
         var writer = new ClipboardWriter(clipboard, listener);
