@@ -17,25 +17,24 @@ Background: the root `CLAUDE.md`, the design spec `docs/specs/2026-12-14-capture
 
 ## Status
 
-Nothing is built yet. This folder is the handoff: docs, a setup script, a check script and a CI template.
+Phase 0–1 plan approved on 2026-12-14: `docs/plans/2026-12-14-capture-windows.md`. Its progress ledger is in `.superpowers/sdd/2026-12-14-capture-windows/progress.md` (git-ignored); `git log` is the record.
 
-- **First step:** confirm the open decisions below with Pete.
-- **Then:** write the plan with the superpowers writing-plans skill, to `docs/plans/<date>-capture-windows.md`.
-- **Pete reviews the plan before anything is built.**
+## Decisions (confirmed with Pete, 2026-12-14)
 
-## Open decisions (confirm with Pete before planning)
-
-From the feasibility report (https://claude.ai/artifact/C6dGSUiqbY8XnYHpaAyAtF). The defaults below are the report's recommendations, not Pete's answers.
-
-| # | Question | Default if Pete agrees |
+| # | Question | Answer |
 |---|---|---|
-| 1 | The design spec lists Windows as a non-goal. Is it a goal now? | Yes (he asked for this folder) |
-| 2 | C# / WPF, or Tauri (Rust + web UI)? | C# on .NET 10, WPF, H.NotifyIcon |
-| 3 | Windows v1 without image tags (there's no built-in classifier), or server-side tagging for both apps? | No tags in v1 |
-| 4 | Ctrl+Shift+4 opens Snipping Tool (`ms-screenclip:`), which puts the result on the clipboard, or our own overlay (+2–3 days)? | Snipping Tool in v1 |
-| 5 | ~~Signing~~ **Settled 2026-12-14:** Azure Artifact Signing is set up for MEEZER LLC (account `meezer-signing`, profile `meezer-public-cert`). See `docs/SIGNING.md`. | — |
-| 6 | ARM64 at launch? Who uses it besides Pete? | x64 + ARM64 |
-| 7 | Device platform as an API field (database change), or neutral wording? | Add a `platform` field |
+| 1 | Is Windows a goal now? | Yes |
+| 2 | C# / WPF, or Tauri? | C# on .NET 10, WPF, H.NotifyIcon |
+| 3 | Image tags on Windows? | None in v1 (`tags: []`) |
+| 4 | What does Ctrl+Shift+4 do? | Opens Snipping Tool (`ms-screenclip:`); our own overlay is out of v1 |
+| 5 | Signing | Azure Artifact Signing for MEEZER LLC (account `meezer-signing`, profile `meezer-public-cert`). See `docs/SIGNING.md`. |
+| 6 | Architectures | x64 + ARM64 |
+| 7 | Device platform | Add a `platform` field on the API (made from the Mac session) |
+| — | Screenshots folder "Auto" | Watch whenever the folder exists |
+| — | Which folder files count | Any new file with an image extension |
+| — | `tooLarge` copy | "Too large to upload (25 MB limit).", as on the Mac |
+
+Tests run on Microsoft.Testing.Platform (opted in by `windows/global.json`), so run `dotnet test` from `windows\`.
 
 ## Stack (unless decision 2 changes it)
 

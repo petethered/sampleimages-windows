@@ -38,15 +38,29 @@ if ($LASTEXITCODE -ne 0) {
 Write-Ok "built in $([int]$sw.Elapsed.TotalSeconds)s"; Add-Note 'build: ok (warnings are errors)'
 
 # --- Tests ----------------------------------------------------------------------------
-$testArgs = @('test', $sln.FullName, '-c', 'Release', '--no-build', '-nologo', '--logger', "trx;LogFilePrefix=check", '--results-directory', $out)
-if ($Filter) { $testArgs += @('--filter', "FullyQualifiedName~$Filter"); Write-Step "dotnet test (filter: $Filter)" } else { Write-Step 'dotnet test (all projects)' }
+# Microsoft.Testing.Platform runner (opted in by windows\global.json, so run from windows\).
+$testArgs = @('test', '--solution', $sln.FullName, '-c', 'Release', '--no-build', '--no-progress',
+    '--results-directory', $out, '--report-xunit-junit')
+if ($Filter) {
+    # A project with no matching test exits 8 (zero tests ran); that's normal when filtering.
+    $testArgs += @('--filter', "FullyQualifiedName~$Filter", '--ignore-exit-code', '8')
+    Write-Step "dotnet test (filter: $Filter)"
+} else { Write-Step 'dotnet test (all projects)' }
 $testLog = Join-Path $out 'test.log'
+Push-Location $win
 dotnet @testArgs *> $testLog
 $code = $LASTEXITCODE
-$totals = Select-String -Path $testLog -Pattern '(Passed!|Failed!|Skipped!) .*' | ForEach-Object { $_.Matches[0].Value }
-foreach ($t in $totals) { if ($t -like 'Failed!*') { Write-Fail $t } else { Write-Ok $t }; Add-Note "tests: $t" }
+Pop-Location
+$count = @{}
+foreach ($k in 'total', 'succeeded', 'failed', 'skipped') {
+    $m = Select-String -Path $testLog -Pattern "^\s+${k}: (\d+)" | Select-Object -Last 1
+    $count[$k] = if ($m) { [int]$m.Matches[0].Groups[1].Value } else { 0 }
+}
+$line = "$($count.succeeded) passed, $($count.failed) failed, $($count.skipped) skipped (of $($count.total))"
+if ($code -ne 0 -or $count.failed -gt 0) { Write-Fail "tests: $line" } elseif ($count.total -eq 0) { Write-Warn 'tests: none ran' } else { Write-Ok "tests: $line" }
+Add-Note "tests: $line"
 if ($code -ne 0) {
-    Select-String -Path $testLog -Pattern '^\s+Failed ' | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Line.Trim())" -ForegroundColor Red }
+    Select-String -Path $testLog -Pattern '^\s*failed \S' | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Line.Trim())" -ForegroundColor Red }
     Write-Fail 'tests failed, see windows\artifacts\check\test.log'; $failed++
 }
 
