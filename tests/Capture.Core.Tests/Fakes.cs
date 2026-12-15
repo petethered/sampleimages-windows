@@ -177,9 +177,13 @@ public sealed class FakeApi : ICaptureApi
 
     public Task<Capture.Core.Realtime.RealtimeToken> RealtimeTokenAsync(CancellationToken ct = default) => Task.FromResult(Token());
 
-    public Task<IReadOnlyList<RemoteCapture>> RecentCapturesAsync(int limit, CancellationToken ct = default)
+    /// <summary>Runs while the list request is "in flight" (tests use it to finish an upload meanwhile).</summary>
+    public Func<Task>? DuringRecent { get; set; }
+
+    public async Task<IReadOnlyList<RemoteCapture>> RecentCapturesAsync(int limit, CancellationToken ct = default)
     {
-        lock (gate) return Task.FromResult<IReadOnlyList<RemoteCapture>>([.. Recent.Take(limit)]);
+        if (DuringRecent is { } during) await during();
+        lock (gate) return [.. Recent.Take(limit)];
     }
 
     public async Task<byte[]> DownloadAsync(string url, CancellationToken ct = default)

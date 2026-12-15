@@ -79,6 +79,13 @@ public sealed class AppHarness : IDisposable
     }
 
     public void Dispose() => Directory.Delete(Root, recursive: true);
+
+    /// <summary>Waits up to 2 s for <paramref name="condition"/>; returns whether it came true.</summary>
+    public static async Task<bool> Eventually(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(20);
+        return condition();
+    }
 }
 
 public class AppModelTests
@@ -202,7 +209,7 @@ public class AppModelTests
         using var h = await AppHarness.CreateAsync(token: "t");
         h.Model.Start();
         h.Clipboard.Copy(new CopiedImage(FixtureImages.Image("c1"), new FrontApp("msedge", "Microsoft Edge", "Docs"), MarkedScreenshot: true));
-        Assert.True(await Eventually(() => h.Store.Records.Count == 1));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
         Assert.Equal(CaptureSource.Clipboard, h.Store.Records[0].Source);
         Assert.Equal(CaptureKind.Screenshot, h.Store.Records[0].Kind);
         await h.Model.StopAsync();
@@ -217,7 +224,7 @@ public class AppModelTests
         h.Model.Start();
         Assert.Equal(FolderWatchMode.Auto, h.Folder.Mode);
         h.Folder.Appear(file);
-        Assert.True(await Eventually(() => h.Store.Records.Count == 1));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
         Assert.Equal("Screenshot (9).png", h.Store.Records[0].Meta.Filename);
         Assert.True(File.Exists(file));
         await h.Model.StopAsync();
@@ -287,7 +294,7 @@ public class AppModelTests
             h.Model.Start();
             h.Clipboard.Copy(new CopiedImage(FixtureImages.Image("bg"), null, false));
         });
-        Assert.True(await Eventually(() => h.Store.Records.Count == 1));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
         await h.Model.StopAsync();
     }
 
@@ -308,11 +315,6 @@ public class AppModelTests
     public void ComputeTrayState(bool paused, bool signedIn, CaptureStatus[] statuses, TrayState expected) =>
         Assert.Equal(expected, AppModel.ComputeTrayState(paused, signedIn, [.. statuses.Select(s => Fixtures.Record(status: s))]));
 
-    static async Task<bool> Eventually(Func<bool> condition)
-    {
-        for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(20);
-        return condition();
-    }
 }
 
 /// <summary>Opens a stream that sends one keepalive, then stays open until cancelled.</summary>
@@ -340,11 +342,7 @@ public class AppModelRealtimeTests
 {
     static FakeApi Api() => new() { Token = () => new RealtimeToken("t", 0, 3_600_000, "capture:abc", "main.realtime.ably.net") };
 
-    static async Task Eventually(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10);
-        Assert.True(condition());
-    }
+    static async Task Eventually(Func<bool> condition) => Assert.True(await AppHarness.Eventually(condition));
 
     [Fact]
     public async Task RealtimeStartsWhenSignedIn()
@@ -394,6 +392,22 @@ public class AppModelRealtimeTests
         h.Model.SignOut();
         await transport.Closed.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await Eventually(() => !h.Model.Live);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task QuickSignOutAndInKeepsLive()
+    {
+        // The old connection ending after the new one starts mustn't switch the status off.
+        var transport = new HangingTransport();
+        using var h = await AppHarness.CreateAsync(Api(), token: "dev", transport: transport);
+        h.Model.Start();
+        await Eventually(() => h.Model.Live);
+        h.Model.SignOut();
+        Assert.True(await h.Model.SignInAsync("a@b.c", "pw", "PC"));
+        await Eventually(() => transport.Opens == 2 && h.Model.Live);
+        await Task.Delay(100);
+        Assert.True(h.Model.Live);
         await h.Model.StopAsync();
     }
 

@@ -17,7 +17,7 @@ Background: the root `CLAUDE.md`, the design spec `docs/specs/2026-12-14-capture
 
 ## Status
 
-Phases 0–1 are built (2026-12-14): `docs/plans/2026-12-14-capture-windows.md`, verified live with test@example.com. Phase 2 (browser addresses, OCR, editable excluded apps) is built: `docs/plans/2026-12-14-capture-windows-phase2.md`. Rulings are in the git-ignored ledgers under `.superpowers/sdd/`; `git log` is the record. Still waiting on a person: the manual checks (Snipping Tool, Win+PrtScn, offline, sleep, Task Manager).
+Phases 0–1 are built (2026-12-14): `docs/plans/2026-12-14-capture-windows.md`, verified live with test@example.com. Phase 2 (browser addresses, OCR, editable excluded apps) is built: `docs/plans/2026-12-14-capture-windows-phase2.md`. Phase 3 (live updates from other devices) is built and unit-tested (`...-phase3.md`), not yet checked live with the test account. Rulings are in the git-ignored ledgers under `.superpowers/sdd/`; `git log` is the record. Still waiting on a person: the manual checks (Snipping Tool, Win+PrtScn, offline, sleep, Task Manager).
 
 ## Decisions (confirmed with Pete, 2026-12-14)
 
@@ -94,10 +94,10 @@ These carry over from the rest of the repo, and they are not optional.
   - cyan for progress, green for success, yellow for warnings, red for errors (helpers in `bin\lib.ps1`);
   - per-item progress and counts;
   - they end with `===== SUMMARY (paste back to Claude) =====` and plain lines with no colour codes.
-- **No server access from Windows.** The API, the web app and the server are changed from Pete's Mac session, which has the SSH key and the server-side test setup. Two API changes are known to be needed:
-  - `GET /api/realtime/token?client=windows` (the token endpoint accepts only `web|mac` today);
-  - a device `platform` field (decision 7). Until then, the server stores a blank or over-long device name (over 100 bytes) as "Mac", so always send a name such as "Windows · <machine name>", cut to 100 bytes.
-  Both are written up in `docs/API-CHANGES.md` for the Mac session. Don't edit `api/` yourself.
+- **No server access from Windows.** The API, the web app and the server are changed from Pete's Mac session, which has the SSH key and the server-side test setup. Both API changes Windows needed are live (`docs/API-CHANGES.md`):
+  - `GET /api/realtime/token?client=windows`;
+  - the device `platform` field (decision 7): sign-in sends `"platform": "windows"`.
+  Any further API change is written up in `docs/API-CHANGES.md` for the Mac session. Don't edit `api/` yourself.
 - **Don't touch** the shared nginx config, the Bunny CDN zone or the sampleimages.com catalog site.
 - **Process:**
   - Pete reviews each plan before it's built.

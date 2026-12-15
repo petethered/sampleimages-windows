@@ -537,7 +537,7 @@ Sign-in error text (shown in Settings):
 
 `CaptureEngine.swift` (`apply`, `catchUp`, `addRemote`, `refreshRemote`, `removeRemote`, `dropRemoteCopies`), `Realtime/DownloadGate.swift`. Tested by `RemoteSyncTests`. The connection itself is in API.md §6.
 
-Realtime runs while signed in. Settings shows "live updates on" while it runs. It stops on a 401.
+Realtime runs while signed in. Settings shows "live updates on" while it runs (Windows: from its first connection until it stops). It stops on a 401.
 
 ### 13.1 `capture.created` (`addRemote`)
 

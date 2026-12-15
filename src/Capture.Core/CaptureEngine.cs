@@ -360,6 +360,9 @@ public sealed class CaptureEngine
     /// </summary>
     public async Task CatchUpAsync()
     {
+        // Only records already uploaded when the list was asked for can be judged by it: an upload
+        // finishing meanwhile isn't in the list, and mustn't be taken for one deleted elsewhere.
+        var before = store.Records.Where(r => r.Remote is not null).Select(r => r.Id).ToHashSet();
         IReadOnlyList<RemoteCapture> recent;
         try { recent = await api.RecentCapturesAsync(CatchUpCount); }
         catch (ApiException e)
@@ -372,11 +375,11 @@ public sealed class CaptureEngine
         foreach (var c in recent) listed.TryAdd(c.PublicId, c);
         // The window the list speaks for: everything if it came back short, otherwise from its oldest entry.
         DateTimeOffset? windowStart = recent.Count < CatchUpCount ? null
-            : DateTimeOffset.FromUnixTimeSeconds(recent.Min(c => c.CreatedAt));
+            : Unix(recent.Min(c => c.CreatedAt));
         var now = time.GetUtcNow();
         foreach (var record in records)
         {
-            if (record.Remote?.PublicId is not { } publicId) continue;
+            if (record.Remote?.PublicId is not { } publicId || !before.Contains(record.Id)) continue;
             if (listed.TryGetValue(publicId, out var fresh))
             {
                 if (fresh.Shared != record.Remote.Shared || fresh.PrivateUrl != record.Remote.PrivateUrl)
@@ -391,7 +394,7 @@ public sealed class CaptureEngine
         foreach (var capture in recent)
         {
             if (records.Any(r => r.Remote?.PublicId == capture.PublicId)) continue;
-            if (oldest is { } o && DateTimeOffset.FromUnixTimeSeconds(capture.CreatedAt) <= o) continue;
+            if (oldest is { } o && Unix(capture.CreatedAt) <= o) continue;
             Track(() => AddRemoteAsync(capture.PublicId, capture, settleFirst: false));
         }
         RecordsChanged?.Invoke();
@@ -426,7 +429,16 @@ public sealed class CaptureEngine
         }
     }
 
-    bool HasRecord(string publicId) => store.Records.Any(r => r.Remote?.PublicId == publicId);
+    /// <summary>For tests: runs just before a capture from elsewhere is written.</summary>
+    internal Func<Task>? BeforeRemoteSave { get; set; }
+
+    List<CaptureRecord> RecordsFor(string publicId) => [.. store.Records.Where(r => r.Remote?.PublicId == publicId)];
+
+    bool HasRecord(string publicId) => RecordsFor(publicId).Count > 0;
+
+    /// <summary>Unix seconds as a time, clamped so a nonsense value from the server can't throw.</summary>
+    static DateTimeOffset Unix(long seconds) =>
+        DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(seconds, 0, DateTimeOffset.MaxValue.ToUnixTimeSeconds()));
 
     async Task AddRemoteAsync(string publicId, RemoteCapture? known, bool settleFirst)
     {
@@ -472,13 +484,22 @@ public sealed class CaptureEngine
             var kind = remote.Kind ?? CaptureKind.Screenshot;
             var c = remote.Context;
             var meta = new CaptureMeta(kind, remote.CreatedAt, c?.App, c?.Window, c?.Url, c?.Ocr ?? "", c?.Tags ?? [], null);
-            var record = new CaptureRecord(id, DateTimeOffset.FromUnixTimeSeconds(remote.CreatedAt), kind, CaptureSource.Remote, meta,
+            var record = new CaptureRecord(id, Unix(remote.CreatedAt), kind, CaptureSource.Remote, meta,
                 normalized.PixelHash, $"{name}.{normalized.Ext}", $"{name}.jpg", normalized.Mime, CaptureStatus.Uploaded,
                 Remote: remote, RemoteFetchedAt: time.GetUtcNow());
+            if (BeforeRemoteSave is { } hook) await hook();
             try { await store.AddAsync(record, normalized.Data, prepared.Item2); }
             catch (IOException e)
             {
                 Log.Error("couldn't save a capture from elsewhere: {E}", e);
+                return;
+            }
+            bool deletedMeanwhile;
+            lock (gate) deletedMeanwhile = deletedRemote.Contains(publicId);
+            if (deletedMeanwhile)
+            {
+                // capture.deleted landed while it was being written.
+                await RemoveQuietlyAsync(id);
                 return;
             }
             Log.Info("added a capture from elsewhere ({N} bytes)", normalized.Data.Length);
@@ -492,7 +513,7 @@ public sealed class CaptureEngine
 
     async Task RefreshRemoteAsync(string publicId)
     {
-        var ids = store.Records.Where(r => r.Remote?.PublicId == publicId).Select(r => r.Id).ToList();
+        var ids = RecordsFor(publicId).Select(r => r.Id).ToList();
         if (ids.Count == 0) return;
         RemoteCapture remote;
         try { remote = await api.GetCaptureAsync(publicId); }
@@ -509,7 +530,7 @@ public sealed class CaptureEngine
             deletedRemote.Add(publicId);
             if (deletedRemote.Count > DeletedMemory) deletedRemote.RemoveRange(0, deletedRemote.Count - DeletedMemory);
         }
-        foreach (var record in store.Records.Where(r => r.Remote?.PublicId == publicId).ToList())
+        foreach (var record in RecordsFor(publicId))
             await RemoveQuietlyAsync(record.Id);
         RecordsChanged?.Invoke();
     }
@@ -517,7 +538,7 @@ public sealed class CaptureEngine
     /// <summary>This device's upload finished: a copy that arrived from elsewhere for the same capture goes.</summary>
     async Task DropRemoteCopiesAsync(string publicId, Guid keep)
     {
-        var copies = store.Records.Where(r => r.Id != keep && r.Source == CaptureSource.Remote && r.Remote?.PublicId == publicId).ToList();
+        var copies = RecordsFor(publicId).Where(r => r.Id != keep && r.Source == CaptureSource.Remote).ToList();
         foreach (var copy in copies) await RemoveQuietlyAsync(copy.Id);
         if (copies.Count > 0) RecordsChanged?.Invoke();
     }

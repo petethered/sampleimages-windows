@@ -176,6 +176,20 @@ public class RealtimeClientTests
     }
 
     [Fact]
+    public async Task CatchUpFailureKeepsTheStream()
+    {
+        // A catch-up that throws (a full disk) must not end the connection or leak it.
+        var api = new FakeApi { Token = () => new RealtimeToken("t", 0, 3_600_000, "c", "h") };
+        var transport = new ScriptedTransport([[L(Created), L("")]], clock);
+        var events = new List<RealtimeEvent>();
+        using var cts = new CancellationTokenSource();
+        var client = new RealtimeClient(api, transport, clock, (_, _) => { cts.Cancel(); return Task.CompletedTask; });
+        await client.RunAsync(e => { events.Add(e); return Task.CompletedTask; }, _ => throw new IOException("disk full"), cts.Token)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Single(events);
+    }
+
+    [Fact]
     public async Task QueryValuesAreEscaped()
     {
         var api = new FakeApi { Token = () => new RealtimeToken("a+b/c=d&e", 0, 3_600_000, "capture:x y", "main.realtime.ably.net") };

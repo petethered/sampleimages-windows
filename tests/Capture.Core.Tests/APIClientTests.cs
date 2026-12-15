@@ -284,4 +284,14 @@ public class APIClientTests
     [Fact]
     public async Task DownloadRefusesNonHttpsAddresses() =>
         await Assert.ThrowsAsync<ApiException>(() => Client(new StubHandler()).DownloadAsync("file:///C:/secret.png"));
+
+    [Fact]
+    public async Task DownloadOver25MBRefused()
+    {
+        var big = new string('x', ApiClient.DownloadLimit + 1);
+        var e = await Assert.ThrowsAsync<ApiException>(() =>
+            Client(new StubHandler(new StubReply.Http(200, big))).DownloadAsync("https://capture.example.test/i/x.png?t=abc"));
+        Assert.Equal(ApiErrorKind.TooLarge, e.Kind);
+        Assert.Equal(25 * 1024 * 1024, ApiClient.DownloadLimit);
+    }
 }

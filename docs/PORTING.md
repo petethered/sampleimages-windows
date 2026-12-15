@@ -17,9 +17,9 @@ About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` a
 | `Clipboard/LinkPolicy.swift` | `Clipboard/LinkPolicy.cs` | `LinkPolicyTests` |
 | `Clipboard/AIPasteFormatter.swift` | `Clipboard/AiPasteFormatter.cs`: **byte-identical output** | `AIPasteFormatterTests` |
 | `Realtime/SSEParser.swift` | `Realtime/SseParser.cs` | `SSEParserTests` |
-| `Realtime/RealtimeEvent.swift` | `Realtime/RealtimeEvent.cs` | (inside `RealtimeClientTests`) |
-| `Realtime/DownloadGate.swift` | `Realtime/DownloadGate.cs` | (inside `RemoteSyncTests`) |
-| `Realtime/RealtimeClient.swift` (reconnect rules) | `Realtime/RealtimeClient.cs`, with the transport behind `ISseTransport` | `RealtimeClientTests` |
+| `Realtime/RealtimeEvent.swift` | `Realtime/RealtimeEvent.cs` | `RealtimeEventTests` (in `SseParserTests.cs`, as on the Mac) |
+| `Realtime/DownloadGate.swift` | a `SemaphoreSlim(2)` in `CaptureEngine.cs` | `RemoteSyncTests.AtMostTwoDownloadsAtOnce` |
+| `Realtime/RealtimeClient.swift` (reconnect rules, `URLSessionSSETransport`) | `Realtime/RealtimeClient.cs`, with the transport behind `ISseTransport`; `Realtime/HttpSseTransport.cs` (90 s idle timeout) | `RealtimeClientTests`, `HttpSseTransportTests` |
 | `Inputs/PasteboardFilter.swift` (decision logic) | `Inputs/ClipboardFilter.cs`, which takes a neutral `ClipboardSnapshot` (formats present, owner process, markers) | `PasteboardFilterTests` |
 | `Inputs/RemoteImageFetcher.swift` (rules) | `Inputs/RemoteImageFetcher.cs`: the same `IsPublicIp` ranges and vectors as the Mac and the API | `RemoteImageFetcherTests` |
 | `Inputs/DropReader.swift` / `DropLoader.swift` (decisions) | `Inputs/DropReader.cs` / `DropLoader.cs` (Phase 6) | `DropReaderTests`, `DropLoaderTests`, `DropIngestTests` |

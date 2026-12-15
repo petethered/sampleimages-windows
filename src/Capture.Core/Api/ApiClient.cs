@@ -33,6 +33,8 @@ public sealed class ApiClient(HttpMessageHandler handler, Uri apiBase, Func<stri
     static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
     static readonly TimeSpan UploadTimeout = TimeSpan.FromSeconds(60);
     static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(60);
+    /// <summary>The API's upload limit: no capture's image is larger.</summary>
+    public const int DownloadLimit = 25 * 1024 * 1024;
     const string Unreadable = "The server's answer couldn't be read.";
 
     readonly HttpClient http = new(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
@@ -109,7 +111,17 @@ public sealed class ApiClient(HttpMessageHandler handler, Uri apiBase, Func<stri
             using var response = await http.GetAsync(uri, cts.Token);
             var status = (int)response.StatusCode;
             if (status is < 200 or >= 300) throw new ApiException(status >= 500 ? ApiErrorKind.Server : ApiErrorKind.Rejected, status);
-            return await response.Content.ReadAsByteArrayAsync(cts.Token);
+            if (response.Content.Headers.ContentLength > DownloadLimit) throw new ApiException(ApiErrorKind.TooLarge, status);
+            await using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int n;
+            while ((n = await stream.ReadAsync(chunk, cts.Token)) > 0)
+            {
+                if (buffer.Length + n > DownloadLimit) throw new ApiException(ApiErrorKind.TooLarge, status);
+                buffer.Write(chunk, 0, n);
+            }
+            return buffer.ToArray();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

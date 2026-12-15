@@ -71,7 +71,12 @@ public sealed class RealtimeClient(ICaptureApi api, ISseTransport transport, Tim
             try
             {
                 var lines = await transport.OpenAsync(new Uri(url), ct);
-                await onConnect(connections++ > 0);
+                try { await onConnect(connections++ > 0); }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // Catch-up failed (a full disk, say): the stream is still good, and the next connect retries it.
+                    Log.Warn("realtime: catch-up failed: {E}", e);
+                }
                 var parser = new SseParser();
                 await foreach (var line in lines.WithCancellation(ct))
                 {

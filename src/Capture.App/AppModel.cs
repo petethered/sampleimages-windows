@@ -110,11 +110,13 @@ public sealed partial class AppModel : ObservableObject
     public async Task StopAsync()
     {
         if (running is null) return;
-        await StopRealtimeAsync().ConfigureAwait(false);
         clipboard.ImageCopied -= OnImageCopied;
         folder.FileAppeared -= OnFileAppeared;
+        // Cancel both loops before waiting on either: quitting has only a couple of seconds.
+        var realtimeStopped = StopRealtimeAsync();
         await running.CancelAsync().ConfigureAwait(false);
         if (loop is not null) await loop.ConfigureAwait(false);
+        await realtimeStopped.ConfigureAwait(false);
         running = null;
     }
 
@@ -167,18 +169,36 @@ public sealed partial class AppModel : ObservableObject
                 {
                     await realtime.RunAsync(e => engine.ApplyAsync(e), async _ =>
                     {
-                        post(() => Live = true);
+                        SetLive(cts, true);
                         await engine.CatchUpAsync();
                     }, cts.Token);
                 }
                 catch (Exception e) { Log.Error("live updates stopped: {E}", e); }
-                post(() => Live = false);
-                lock (realtimeGate) if (realtimeRun == cts) realtimeRun = null;
+                SetLive(cts, false);
+                var stoppedByItself = false;
+                lock (realtimeGate)
+                {
+                    if (realtimeRun == cts)
+                    {
+                        realtimeRun = null;
+                        stoppedByItself = true;
+                    }
+                }
+                if (stoppedByItself) cts.Dispose();
                 // Stopped by itself: a 401 for the token. Ask the server before signing out.
-                if (!cts.IsCancellationRequested && tokens.Read() is not null) await LoadAccountAsync();
+                if (stoppedByItself && tokens.Read() is not null) await LoadAccountAsync();
             });
         }
     }
+
+    /// <summary>Only the current run may change <see cref="Live"/>: an old one ending after a quick sign-out and sign-in mustn't turn it off.</summary>
+    void SetLive(CancellationTokenSource run, bool live) => post(() =>
+    {
+        CancellationTokenSource? now;
+        lock (realtimeGate) now = realtimeRun;
+        if (live) { if (now == run) Live = true; }
+        else if (now == run || now is null) Live = false;
+    });
 
     async Task StopRealtimeAsync()
     {

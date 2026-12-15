@@ -260,4 +260,34 @@ public sealed class RemoteSyncTests : IAsyncLifetime
         Assert.Equal([CaptureEngine.EchoSettle], settled);
         Assert.Equal(TimeSpan.FromSeconds(3), CaptureEngine.EchoSettle);
     }
+
+    [Fact]
+    public async Task CatchUpKeepsAnUploadThatFinishedMeanwhile()
+    {
+        // The list was asked for before this PC's own upload finished, so it can't know about it.
+        h.Api.Recent = [];
+        CaptureRecord? fresh = null;
+        h.Api.DuringRecent = async () => fresh = await h.UploadedRecordAsync(TimeSpan.Zero, Samples.Remote("VVVVVVVVVVVVVVVV"));
+        await h.Engine.CatchUpAsync();
+        await h.Engine.WaitForRemoteWorkAsync();
+        Assert.NotNull(h.Store.Find(fresh!.Id));
+    }
+
+    [Fact]
+    public async Task CatchUpWithABadDateDoesNotThrow()
+    {
+        h.Api.Recent = [Samples.Remote("WWWWWWWWWWWWWWWW") with { CreatedAt = long.MaxValue }];
+        await h.Engine.CatchUpAsync();
+        await h.Engine.WaitForRemoteWorkAsync();
+    }
+
+    [Fact]
+    public async Task DeleteJustAfterTheChecksStillRemoves()
+    {
+        // capture.deleted lands while the record is being written: it must not come back.
+        var c = Remote("XXXXXXXXXXXXXXXX", OtherImage(43));
+        h.Engine.BeforeRemoteSave = () => h.Engine.ApplyAsync(new RealtimeEvent(RealtimeEventKind.Deleted, c.PublicId));
+        await ApplyAndWait(Created(c.PublicId));
+        Assert.Empty(Records);
+    }
 }

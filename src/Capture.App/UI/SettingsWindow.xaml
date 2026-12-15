@@ -147,7 +147,7 @@
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Live updates" />
-                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{Binding LiveHint}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="{Binding LiveHint}" />
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="" />
@@ -260,7 +260,7 @@
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Tray icon" />
-                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{x:Static vm:SettingsViewModel.PinHint}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.PinHint}" />
                 </DockPanel>
             </StackPanel>
 

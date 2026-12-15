@@ -6,7 +6,7 @@ Make them in `api/` and `web/` with the usual rules (bound `?` SQL in `$query`, 
 
 > **Status (2026-12-14, Mac session): both changes are live.** Item 1 in `a1dee1b`, item 2 in `6b73a69` (API, migration 002 run on the live database) and `72c2ff6` (web Devices list). The Windows app can send `"platform": "windows"` and request `client=windows` tokens now.
 
-## 1. Accept `client=windows` for realtime tokens (needed by Phase 3)
+## 1. Accept `client=windows` for realtime tokens (used by Phase 3)
 
 **Why:** the Windows app listens for live updates as the Mac does. Today `GET /api/realtime/token?client=windows` gets 400 `invalidField` "client must be web or mac.".
 
@@ -17,7 +17,7 @@ Make them in `api/` and `web/` with the usual rules (bound `?` SQL in `$query`, 
 
 **Tests:** extend the realtime token integration test with a `client=windows` case that returns 200 and a token whose `clientId` starts with `windows-`, and keep the case where `client=linux` gets 400.
 
-**Stopgap until it's live:** none. Phase 3 waits for this rather than pretending to be a Mac.
+**Stopgap until it was live:** none; Phase 3 waited for it rather than pretending to be a Mac.
 
 ## 2. A device `platform` field (decision 7)
 
