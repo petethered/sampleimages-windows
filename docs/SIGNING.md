@@ -45,10 +45,12 @@ It then checks each file with `signtool verify /pa /v`, and that the signing cer
 
 ## What gets signed (Phase 5)
 
-Velopack builds the installer. Sign the app's own binaries before packing, then the installer:
-- `Capture.exe` and our own DLLs: sign them before `vpk pack`;
-- `Setup.exe` and the update package: Velopack's `--signParams` takes the same signtool arguments, so pass the dlib and metadata the same way. **Verify the flag name** against the Velopack docs at the time.
-- Don't sign third-party DLLs that are already signed.
+`bin\release.ps1` does all of it (windows/CLAUDE.md, Releasing):
+- `Capture.exe`, `Capture.dll`, `Capture.Core.dll` and the share package `Capture.Share.msix` are signed with `sign.ps1` before `vpk pack`.
+- `Setup.exe`, `Update.exe` and Velopack's own DLLs are signed by `vpk pack --signParams`, with the same signtool arguments. vpk 1.2.161 also has `--azureTrustedSignFile`, which isn't used.
+- Every file of ours and both installers are verified before the hand-off.
+
+The first signed build was 1.0.0, on 2026-12-15.
 
 ## In CI (GitHub Actions)
 
