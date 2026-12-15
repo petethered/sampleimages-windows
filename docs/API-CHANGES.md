@@ -4,6 +4,8 @@ For Pete's Mac session, which has the server access and the integration-test set
 
 Make them in `api/` and `web/` with the usual rules (bound `?` SQL in `$query`, `bin/check.sh --remote`, `bin/deploy.sh`), then tell the Windows session they're live.
 
+> **Status (2026-12-14, Mac session): both changes are live.** Item 1 in `a1dee1b`, item 2 in `6b73a69` (API, migration 002 run on the live database) and `72c2ff6` (web Devices list). The Windows app can send `"platform": "windows"` and request `client=windows` tokens now.
+
 ## 1. Accept `client=windows` for realtime tokens (needed by Phase 3)
 
 **Why:** the Windows app listens for live updates as the Mac does. Today `GET /api/realtime/token?client=windows` gets 400 `invalidField` "client must be web or mac.".
