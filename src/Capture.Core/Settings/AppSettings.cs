@@ -34,6 +34,7 @@ public sealed class AppSettings
     IReadOnlyList<string> excluded = DefaultExcludedApps;
     KeyCombo? hotkey = KeyCombo.Default;
     SettingsTab tab = SettingsTab.Account;
+    bool firstRunDone;
 
     AppSettings(string path) => this.path = path;
 
@@ -48,6 +49,8 @@ public sealed class AppSettings
     /// <summary>The global shortcut; null when the user turned it off (stored as "").</summary>
     public KeyCombo? Hotkey { get => hotkey; set { hotkey = value; Save(); } }
     public SettingsTab SettingsTab { get => tab; set { tab = value; Save(); } }
+    /// <summary>The first-run pin hint has been shown (Windows only).</summary>
+    public bool FirstRunDone { get => firstRunDone; set { firstRunDone = value; Save(); } }
 
     public static AppSettings Load(string path)
     {
@@ -62,6 +65,7 @@ public sealed class AppSettings
         s.folderWatch = ReadEnum(json, "folderWatch", FolderWatchMode.Auto);
         s.excluded = Read<string[]>(json, "excludedBundleIDs") ?? DefaultExcludedApps;
         s.tab = ReadEnum(json, "settingsTab", SettingsTab.Account);
+        s.firstRunDone = Read<bool?>(json, "firstRunDone") ?? false;
         s.hotkey = json["hotkey"] switch
         {
             null => KeyCombo.Default,
@@ -81,6 +85,7 @@ public sealed class AppSettings
             ["excludedBundleIDs"] = new JsonArray([.. excluded.Select(x => (JsonNode?)x)]),
             ["hotkey"] = hotkey is { } k ? JsonSerializer.SerializeToNode(k) : "",
             ["settingsTab"] = Camel(tab),
+            ["firstRunDone"] = firstRunDone,
         };
         if (ApiBase != DefaultApiBase) json["apiBase"] = ApiBase.ToString();
         try

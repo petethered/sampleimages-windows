@@ -1,0 +1,50 @@
+<Window x:Class="Capture.App.UI.PinHintWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Welcome to Capture" Width="440" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Surface}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource SettingsBodySize}"
+        Foreground="{DynamicResource Text}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel Margin="24,20,24,22">
+        <!-- A drawing of the taskbar corner: the ^ overflow, its open panel, and the Capture icon dragged out next to the clock. -->
+        <Border Height="150" CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource Control}" ClipToBounds="True">
+            <Canvas Width="392" Height="150">
+                <!-- Overflow panel -->
+                <Border Canvas.Left="150" Canvas.Top="14" Width="118" Height="62" CornerRadius="7" Background="{DynamicResource Surface}"
+                        BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+                    <WrapPanel Margin="10,8">
+                        <TextBlock Margin="4" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource TextSecondary}" Text="&#xE701;" />
+                        <TextBlock Margin="4" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource TextSecondary}" Text="&#xE702;" />
+                        <Grid Margin="2">
+                            <Rectangle RadiusX="4" RadiusY="4" Stroke="{StaticResource Accent}" StrokeThickness="1" StrokeDashArray="2 2" />
+                            <TextBlock Margin="3,2" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource Accent}" Text="&#xE722;" />
+                        </Grid>
+                    </WrapPanel>
+                </Border>
+                <!-- Arrow from the overflow to the taskbar -->
+                <Path Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeDashArray="3 2" Data="M 238,62 C 252,84 258,96 266,108" />
+                <Path Fill="{StaticResource Accent}" Data="M 268,114 L 261,104 L 273,105 Z" />
+                <!-- Taskbar -->
+                <Border Canvas.Left="0" Canvas.Top="110" Width="392" Height="40" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" />
+                <TextBlock Canvas.Left="190" Canvas.Top="121" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource Text}" Text="&#xE70E;" />
+                <TextBlock Canvas.Left="262" Canvas.Top="120" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{StaticResource Accent}" Text="&#xE722;" />
+                <TextBlock Canvas.Left="292" Canvas.Top="120" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource TextSecondary}" Text="&#xE767;" />
+                <TextBlock Canvas.Left="318" Canvas.Top="116" FontSize="10" Foreground="{DynamicResource Text}" TextAlignment="Right" Text="9:57 AM&#x0a;12/14/2026" />
+                <TextBlock Canvas.Left="150" Canvas.Top="82" FontSize="10" Foreground="{DynamicResource TextSecondary}" Text="^ shows hidden icons" />
+            </Canvas>
+        </Border>
+        <TextBlock Margin="0,16,0,0" FontSize="{StaticResource SettingsHeaderSize}" FontWeight="SemiBold" Text="Capture lives in the taskbar corner" />
+        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
+                   Text="Windows hides new icons behind the ^ arrow: drag the Capture icon next to the clock so it's one click away." />
+        <StackPanel Margin="0,18,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Style="{StaticResource TextButton}" Margin="0,0,14,0" VerticalAlignment="Center" Content="Not now" Click="OnNotNow" />
+            <Button Style="{StaticResource AccentButton}" Padding="18,0" MinWidth="100" IsDefault="True" Content="Sign in…" Click="OnSignIn" />
+        </StackPanel>
+    </StackPanel>
+</Window>

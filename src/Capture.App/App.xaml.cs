@@ -53,6 +53,11 @@ public partial class App : Application
             flyout = new Flyout(new FlyoutViewModel(model, model.Queue, TimeProvider.System, OpenSettings, Shutdown, OpenUrl));
             tray = new TrayIcon(model, open: OpenFlyout, settings: OpenSettings, quit: Shutdown);
             model.Start();
+            if (!model.Settings.FirstRunDone || e.Args.Contains("--first-run"))
+            {
+                model.Settings.FirstRunDone = true;
+                new PinHintWindow(OpenSettings).Show();
+            }
             if (e.Args.Contains("--open-flyout")) OpenFlyout();
             if (e.Args.Contains("--open-settings")) OpenSettings();
         }

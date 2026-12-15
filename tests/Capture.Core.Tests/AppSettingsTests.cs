@@ -64,6 +64,15 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void FirstRunDoneDefaultsFalseAndPersists()
+    {
+        var path = FreshPath();
+        Assert.False(AppSettings.Load(path).FirstRunDone);
+        AppSettings.Load(path).FirstRunDone = true;
+        Assert.True(AppSettings.Load(path).FirstRunDone);
+    }
+
+    [Fact]
     public void UnreadableFileGivesDefaults()
     {
         var path = FreshPath();
