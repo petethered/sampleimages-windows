@@ -7,7 +7,7 @@ namespace Capture.App;
 
 /// <summary>
 /// Updates, as on the Mac: a check once a day while "Check for updates automatically" is on, a flyout
-/// notice when one is found ("Capture x is available." → Install…), and "Check now…" in Settings, which
+/// notice when one is found ("SampleImages x is available." → Install…), and "Check now…" in Settings, which
 /// always answers in the HUD. Scheduled checks fail quietly. It's an app-side view model rather than a
 /// Core type because it's observable (Core has no MVVM toolkit).
 /// </summary>

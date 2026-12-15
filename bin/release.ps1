@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Continue'
 $repo = Get-RepoRoot
 $win = Join-Path $repo 'windows'
 $packId = 'com.meezer.capturesampleimages'
-$site = 'https://capture.sampleimages.com/download'
+$site = $script:DownloadSite
 $archs = 'x64', 'arm64'
 if ($DryRun) { $NoHandOff = $true }
 
@@ -131,7 +131,7 @@ foreach ($arch in $archs) {
 
     Write-Step "vpk pack ($arch)"
     $vpk = @('vpk', 'pack', '--packId', $packId, '--packVersion', $version, '--packDir', $publish, '--mainExe', 'Capture.exe',
-        '--packTitle', 'Capture', '--packAuthors', $script:Publisher, '--icon', (Join-Path $win 'src\Capture.App\Assets\AppIcon.ico'),
+        '--packTitle', $script:ProductName, '--packAuthors', $script:Publisher, '--icon', (Join-Path $win 'src\Capture.App\Assets\AppIcon.ico'),
         '--channel', "win-$arch", '--runtime', "win-$arch", '--outputDir', $out, '--shortcuts', 'StartMenuRoot', '--noPortable')
     if ($signArgs) { $vpk += @('--signParams', $signArgs) }
     Push-Location $win
@@ -183,7 +183,7 @@ else {
     Write-Step "creating the GitHub release windows-v$version"
     $files = Get-ChildItem $out -File | ForEach-Object { $_.FullName }
     gh release create "windows-v$version" @files --repo petethered/capture-sampleimages --target main `
-        --title "Capture for Windows $version" --notes $Notes *> (Join-Path $work 'gh.log')
+        --title "${script:ProductName} for Windows $version" --notes $Notes *> (Join-Path $work 'gh.log')
     if ($LASTEXITCODE -ne 0) { Stop-Release 'gh release create failed, see windows\artifacts\release\gh.log' }
     Write-Ok "handed off: windows-v$version (the Mac session uploads it, windows/docs/API-CHANGES.md)"
     Add-Note "handed off: GitHub release windows-v$version"

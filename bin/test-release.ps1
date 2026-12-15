@@ -32,15 +32,17 @@ Assert-That '-FirstRelease with a live file stops' { -not (Test-ReleaseVersion -
 Assert-That 'version must be x.y.z' { -not (Test-ReleaseVersion -New '1.0' -LiveStatus 404 -FirstRelease).Ok }
 
 $json = New-LatestJson -Version '1.0.0' -PublishedAt 1797400000 -Assets @{
-    x64 = @{ Url = 'https://capture.sampleimages.com/download/windows/Capture-1.0.0-x64-Setup.exe'; Size = 100 }
-    arm64 = @{ Url = 'https://capture.sampleimages.com/download/windows/Capture-1.0.0-arm64-Setup.exe'; Size = 90 }
+    x64 = @{ Url = 'https://sampleimages.com/download/windows/SampleImages-1.0.0-x64-Setup.exe'; Size = 100 }
+    arm64 = @{ Url = 'https://sampleimages.com/download/windows/SampleImages-1.0.0-arm64-Setup.exe'; Size = 90 }
 } | ConvertFrom-Json
 Assert-That 'latest json shape' {
     $json.version -eq '1.0.0' -and $json.publishedAt -eq 1797400000 -and
     $json.x64.url -like '*x64-Setup.exe' -and $json.x64.size -eq 100 -and $json.arm64.size -eq 90 -and
     @($json.PSObject.Properties.Name).Count -eq 4
 }
-Assert-That 'setup name is versioned' { (Get-SetupName -Version '1.2.3' -Arch 'arm64') -eq 'Capture-1.2.3-arm64-Setup.exe' }
+Assert-That 'setup name is versioned' { (Get-SetupName -Version '1.2.3' -Arch 'arm64') -eq 'SampleImages-1.2.3-arm64-Setup.exe' }
+Assert-That 'releases go to sampleimages.com' { $script:DownloadSite -eq 'https://sampleimages.com/download' }
+Assert-That 'the installer and shortcut say SampleImages' { $script:ProductName -eq 'SampleImages' }
 
 $signed = @(
     @{ File = 'a.exe'; ExitCode = 0; Signer = 'MEEZER LLC' },

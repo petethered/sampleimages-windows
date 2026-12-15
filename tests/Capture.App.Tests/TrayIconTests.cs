@@ -15,10 +15,10 @@ public class TrayIconTests
     }
 
     [Theory]
-    [InlineData(TrayState.Idle, "", "Capture")]
-    [InlineData(TrayState.Uploading, "", "Capture: uploading")]
-    [InlineData(TrayState.Warning, "", "Capture: needs attention")]
-    [InlineData(TrayState.Paused, "", "Capture: paused")]
+    [InlineData(TrayState.Idle, "", "SampleImages")]
+    [InlineData(TrayState.Uploading, "", "SampleImages: uploading")]
+    [InlineData(TrayState.Warning, "", "SampleImages: needs attention")]
+    [InlineData(TrayState.Paused, "", "SampleImages: paused")]
     public void GlyphAndTooltipPerState(TrayState state, string glyph, string tooltip)
     {
         Assert.Equal(glyph, TrayIcon.Glyph(state));

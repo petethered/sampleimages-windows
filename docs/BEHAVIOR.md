@@ -113,7 +113,7 @@ Tests: `CaptureEngineTests` (`clipboardImageQueued`, `screenshotMarkedClipboardI
 
 - The default is **Control-Shift-4** (⌃⇧4). A combo must include Control, Option/Alt or Command (Shift alone would steal typing). The display order is ⌃⌥⇧⌘ then the key, e.g. "⌃⇧4".
 - On the Mac it runs the system crosshair (`screencapture -i <cache>/<uuid>.png`), saved into the app's cache, never the clipboard or the screenshot folder. An empty or missing file means the user cancelled. The cache file is deleted once ingested.
-- If the capture fails and Screen Recording isn't allowed, the HUD says "Allow Capture in System Settings → Privacy & Security → Screen Recording" and opens that settings page. (Windows has no such permission.)
+- If the capture fails and Screen Recording isn't allowed, the HUD says "Allow SampleImages in System Settings → Privacy & Security → Screen Recording" and opens that settings page. (Windows has no such permission.)
 - If the shortcut can't be registered:
   - at launch, the menu notice is "⌃⇧4 is taken by another app. Choose another shortcut in Settings." with the button "Settings…";
   - in the recorder, the same text shows in red and the old shortcut is kept.
@@ -377,18 +377,18 @@ With no app or window: `Screenshot (2026-12-14 09:57):\n{link}`.
 
 - A hotkey capture sets `copyURLWhenUploadedBy = now + 60 s`.
 - The setting `controlShift4Copies` picks what's copied: `defaultLink` (Copy URL), `shareLink` (Copy share URL) or `aiPaste` (`hotkeyCopiesChosenKind`).
-- If signed out at capture time, the HUD says "Sign in to upload: the link will be in Capture" at once (`hotkeyWhileSignedOutSaysSo`).
+- If signed out at capture time, the HUD says "Sign in to upload: the link will be in SampleImages" at once (`hotkeyWhileSignedOutSaysSo`).
 
 When the record changes:
 
 | Change | Result |
 |---|---|
 | `uploaded` before the deadline | clear the deadline, run the chosen copy (`hotkeyCopiesURLWhenUploadedInTime`) |
-| `uploaded` after the deadline | clear it, HUD "Link ready in Capture"; the clipboard is untouched (`hotkeyLateUploadDoesNotTouchClipboard`) |
+| `uploaded` after the deadline | clear it, HUD "Link ready in SampleImages"; the clipboard is untouched (`hotkeyLateUploadDoesNotTouchClipboard`) |
 | `failed` | clear it, HUD "⚠ Upload failed: retry"; the clipboard is untouched (`hotkeyFailureLeavesClipboard`) |
-| `held` | HUD "Verify your email to upload: the link will be in Capture" (`hotkeyHeldForVerificationSaysSo`) |
+| `held` | HUD "Verify your email to upload: the link will be in SampleImages" (`hotkeyHeldForVerificationSaysSo`) |
 
-- **When the 60 s are up** and the record is still queued or uploading, the HUD says "Still uploading: the link will be in Capture" (`hotkeyStillUploadingAtDeadlineSaysSo`). If it's already uploaded, nothing is said (`hotkeyDeadlineQuietOnceUploaded`).
+- **When the 60 s are up** and the record is still queued or uploading, the HUD says "Still uploading: the link will be in SampleImages" (`hotkeyStillUploadingAtDeadlineSaysSo`). If it's already uploaded, nothing is said (`hotkeyDeadlineQuietOnceUploaded`).
 - **Hotkey on an image already captured:** if it's uploaded, copy now; otherwise set a new 60 s deadline and kick (`duplicateHotkeyCopiesExistingLink`).
 - **Clipboard and folder captures never auto-copy** (`clipboardUploadDoesNotCopy`).
 
@@ -413,23 +413,23 @@ Exact strings:
 | aiCopied | `✓ Copied for AI paste` |
 | imageCopied | `✓ Image copied` |
 | linksCopied(n>1) | `✓ {n} links copied` (n = 1 uses `✓ Link copied`) |
-| linkReady | `Link ready in Capture` |
-| linksReady | `Links ready in Capture` |
+| linkReady | `Link ready in SampleImages` |
+| linksReady | `Links ready in SampleImages` |
 | uploadFailed | `⚠ Upload failed: retry` |
 | stillUploading | `Still uploading…` |
-| stillUploadingLink | `Still uploading: the link will be in Capture` |
+| stillUploadingLink | `Still uploading: the link will be in SampleImages` |
 | refreshFailed | `Couldn't refresh the link: check your connection` |
 | shareFailed | `Couldn't share it: check your connection` |
 | deletedOnWeb | `This capture was deleted on the web.` |
 | signInToCopy | `Sign in again to copy links.` |
-| signInForLink | `Sign in to upload: the link will be in Capture` |
-| verifyForLink | `Verify your email to upload: the link will be in Capture` |
+| signInForLink | `Sign in to upload: the link will be in SampleImages` |
+| verifyForLink | `Verify your email to upload: the link will be in SampleImages` |
 | dropUploading | `Uploading… the link will be copied when it's done` |
 | dropUploadingSeveral | `Uploading… the links will be copied when they're done` |
 | onlyImages | `Only images can be uploaded` |
 | downloadFailed | `Couldn't download that image` |
 | (AppModel) | `Signed out. Sign in again to upload.` |
-| (AppModel, Mac only) | `Allow Capture in System Settings → Privacy & Security → Screen Recording` |
+| (AppModel, Mac only) | `Allow SampleImages in System Settings → Privacy & Security → Screen Recording` |
 
 `…` is U+2026; `✓` is U+2713; `⚠` is U+26A0. Apostrophes are straight (`'`).
 
@@ -452,11 +452,11 @@ Exact strings:
 Not stored in settings:
 - launch at login (read back from the OS);
 - the device token (secret store);
-- `webBase` (fixed `https://capture.sampleimages.com`).
+- `webBase` (fixed `https://sampleimages.com`).
 
 ### 10.1 Settings window (direction S3, "Refined tabs")
 
-`Capture/SettingsView.swift`. Window title "Capture Settings", then the tab title. Tabs (icon over label): **Account, Capture, Shortcut, General**. Windows keeps the same four tabs. Labels are right-aligned in a 132 px column; the pane is 500 wide, with a fixed minimum height of 340 so switching tabs doesn't resize the window; switching isn't animated.
+`Capture/SettingsView.swift`. Window title "SampleImages Settings", then the tab title. Tabs (icon over label): **Account, Capture, Shortcut, General**. Windows keeps the same four tabs. Labels are right-aligned in a 132 px column; the pane is 500 wide, with a fixed minimum height of 340 so switching tabs doesn't resize the window; switching isn't animated.
 
 **Account, signed in:**
 - Header: an accent circle with the email's first letter uppercased, the email (or "Signed in (offline)" if it's unknown), and a status dot plus text:
@@ -465,7 +465,7 @@ Not stored in settings:
 - Row "This Mac": the device name.
 - Row "Live updates":
   - on: "On: captures from your other devices appear in the menu as they're made."
-  - off: "Off: they'll appear when Capture next connects."
+  - off: "Off: they'll appear when SampleImages next connects."
 - Button "Sign out", with the hint "Removes this Mac's sign-in from the Keychain. To remove it from your account too, sign it out on the web under Settings → Devices."
 
 **Account, signed out:**
@@ -490,8 +490,8 @@ Not stored in settings:
   - AI paste: "The link plus the text in the image, ready to paste to Claude."
 
 **General:**
-- Row "Startup": the toggle "Open Capture at login".
-- Row "Updates": the toggle "Check for updates automatically", the button "Check now…", and the hint "You're on Capture {version}." Sparkle checks daily; "Check now…" opens Sparkle's window. (Windows: Velopack checks daily, and "Check now…" answers in the HUD: "Capture is up to date.", "Capture {version} is available. Click the tray icon to install it." or "Couldn't check for updates. Try again later.")
+- Row "Startup": the toggle "Open SampleImages at login".
+- Row "Updates": the toggle "Check for updates automatically", the button "Check now…", and the hint "You're on SampleImages {version}." Sparkle checks daily; "Check now…" opens Sparkle's window. (Windows: Velopack checks daily, and "Check now…" answers in the HUD: "SampleImages is up to date.", "SampleImages {version} is available. Click the tray icon to install it." or "Couldn't check for updates. Try again later.")
 - Row "Your captures": the path, "Show in Finder", and the hint "The newest 50 are kept on this Mac; everything is on the web."
 
 ---
@@ -625,18 +625,18 @@ Order is kept across all kinds (`mixedDropKeepsOrder`). A downloaded or promised
 2. **No images:**
    - any failed download → "Couldn't download that image";
    - otherwise → "Only images can be uploaded".
-3. **Signed out** → "Sign in to upload: the link will be in Capture"; never copies (`droppedWhileSignedOutSaysSignInAndNeverCopies`).
+3. **Signed out** → "Sign in to upload: the link will be in SampleImages"; never copies (`droppedWhileSignedOutSaysSignInAndNeverCopies`).
 4. Otherwise create a **batch** with a **60 s deadline** and settle it at once. If it's still waiting:
    - 1 image → "Uploading… the link will be copied when it's done";
    - more → "Uploading… the links will be copied when they're done".
 5. **Settling** runs on every record change of a batch member:
-   - any member `held` → drop the batch, "Verify your email to upload: the link will be in Capture" (`heldForVerificationSaysVerifyAndNeverCopies`);
+   - any member `held` → drop the batch, "Verify your email to upload: the link will be in SampleImages" (`heldForVerificationSaysVerifyAndNeverCopies`);
    - `failed` members are dropped from the batch; if none remain → "⚠ Upload failed: retry" (`allFailingCopiesNothing`);
    - when **all remaining members are uploaded**:
-     - past the deadline → "Links ready in Capture" (`uploadAfterSixtySecondsCopiesNothingAndSaysLinksReady`);
+     - past the deadline → "Links ready in SampleImages" (`uploadAfterSixtySecondsCopiesNothingAndSaysLinksReady`);
      - otherwise get each one's fresh link (LinkPolicy) and copy them **one per line (`\n`), in drop order, in one clipboard write**, with HUD "✓ Link copied" or "✓ {n} links copied" (`severalDroppedImagesCopyAllLinksInDropOrderOnce`, `oneFailureStillCopiesTheOthers`);
      - if no fresh link could be had → "Couldn't refresh the link: check your connection".
-6. **When 60 s pass** with the batch still waiting: drop it, "Links ready in Capture" (`dropDeadlinePassingWhileUploadingSaysLinksReady`).
+6. **When 60 s pass** with the batch still waiting: drop it, "Links ready in SampleImages" (`dropDeadlinePassingWhileUploadingSaysLinksReady`).
 
 ### 14.4 RemoteImageFetcher rules
 
@@ -653,7 +653,7 @@ Order is kept across all kinds (`mixedDropKeepsOrder`). A downloaded or promised
 - **Fetch:**
   - **10 s** in all;
   - an ephemeral session with **no cookies** and no cache;
-  - `User-Agent: Capture/1.0 (+https://capture.sampleimages.com)`;
+  - `User-Agent: SampleImages/1.0 (+https://sampleimages.com)`;
   - `Accept: image/*`.
 - **Response:**
   - non-2xx → *status*;
@@ -720,11 +720,11 @@ Refused addresses (`refusesSchemesPortsCredentialsAndLongURLs`): `ftp://x.exampl
 
 From top to bottom:
 
-1. **Header:** "Capture" (13 pt semibold), and on the right a search field 180 wide with a magnifier and the placeholder "Search text in captures".
+1. **Header:** "SampleImages" (13 pt semibold), and on the right a search field 180 wide with a magnifier and the placeholder "Search text in captures".
 2. **One notice** (accent wash background, accent `!` icon), the first that applies:
    - signed out → "Sign in to upload: captures are queued." with the button "Sign in…" (opens Settings);
    - any record held → "{held message}. The link in your inbox finishes it.", i.e. "Verify your email to upload. The link in your inbox finishes it." (no button);
-   - an update was found → "Capture {version} is available." with the button "Install…" (Windows: the HUD says "Downloading the update. Capture restarts when it's ready.", then Capture quits and restarts into it);
+   - an update was found → "SampleImages {version} is available." with the button "Install…" (Windows: the HUD says "Downloading the update. SampleImages restarts when it's ready.", then the app quits and restarts into it);
    - the shortcut couldn't be registered → "⌃⇧4 is taken by another app. Choose another shortcut in Settings." with the button "Settings…".
 3. **Empty state** (when there are no results), centred, secondary colour:
    - with no search: "Nothing captured yet. Take a screenshot or copy an image.";
@@ -747,7 +747,7 @@ From top to bottom:
    - below it: the relative time · the status (or the reason in red plus "Retry" for failed);
    - on the right, three 26×26 icon buttons: sparkles "Copy for AI paste", link "Copy URL", share "Copy share URL". They're at 35 % opacity and disabled until uploaded.
    - The row gets a hover wash.
-7. **Footer** (a hairline above): "Open web app" (opens `https://capture.sampleimages.com`), "Pause capture" / "Resume capture", "Settings…", then on the far right "Quit". These are quiet text buttons that darken on hover.
+7. **Footer** (a hairline above): "Open web app" (opens `https://sampleimages.com`), "Pause capture" / "Resume capture", "Settings…", then on the far right "Quit". These are quiet text buttons that darken on hover.
 
 Without a search, the list shows the newest 20 (the latest card plus 19 rows). While searching, it shows every match among the stored records.
 

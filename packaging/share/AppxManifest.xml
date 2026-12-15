@@ -14,7 +14,7 @@
   IgnorableNamespaces="uap uap10 rescap">
   <Identity Name="com.meezer.capturesampleimages" Publisher="CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US" Version="__VERSION__" ProcessorArchitecture="neutral" />
   <Properties>
-    <DisplayName>Capture</DisplayName>
+    <DisplayName>SampleImages</DisplayName>
     <PublisherDisplayName>MEEZER LLC</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
@@ -31,12 +31,12 @@
   </Capabilities>
   <Applications>
     <Application Id="Capture" Executable="Capture.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
-      <uap:VisualElements DisplayName="Capture" Description="Upload images to Capture and copy their links"
+      <uap:VisualElements DisplayName="SampleImages" Description="Upload images to SampleImages and copy their links"
         BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
         AppListEntry="none" />
       <Extensions>
         <uap:Extension Category="windows.shareTarget">
-          <uap:ShareTarget Description="Upload images to Capture and copy their links">
+          <uap:ShareTarget Description="Upload images to SampleImages and copy their links">
             <uap:SupportedFileTypes>
               <uap:FileType>.png</uap:FileType>
               <uap:FileType>.jpg</uap:FileType>

@@ -160,7 +160,7 @@ public class FlyoutViewModelTests
         vm.OpenWebAppCommand.Execute(null);
         vm.OpenSettingsCommand.Execute(null);
         vm.QuitCommand.Execute(null);
-        Assert.Equal(["https://capture.sampleimages.com/", "settings", "quit"], opened);
+        Assert.Equal(["https://sampleimages.com/", "settings", "quit"], opened);
     }
 
     [Fact]

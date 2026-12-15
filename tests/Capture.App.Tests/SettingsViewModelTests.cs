@@ -278,7 +278,7 @@ public class SettingsViewModelTests
         Assert.Equal("On: captures from your other devices appear in the tray as they're made.", vm.LiveHint);
         Assert.Contains(nameof(SettingsViewModel.AccountStatus), changed);
         Assert.Contains(nameof(SettingsViewModel.LiveHint), changed);
-        Assert.Equal("Off: they'll appear when Capture next connects.", SettingsViewModel.LiveOffHint);
+        Assert.Equal("Off: they'll appear when SampleImages next connects.", SettingsViewModel.LiveOffHint);
     }
 
     // --- Shortcut tab --------------------------------------------------------------------

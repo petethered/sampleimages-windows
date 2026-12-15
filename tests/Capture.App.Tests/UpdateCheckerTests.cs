@@ -91,7 +91,7 @@ public class UpdateCheckerTests
         using var h = await AppHarness.CreateAsync(token: "tok", updates: new FakeUpdates { Newer = "1.0.1" });
         await h.Model.Updates.CheckNowAsync();
         Assert.Equal("1.0.1", h.Model.Updates.AvailableVersion);
-        Assert.Equal("Capture 1.0.1 is available. Click the tray icon to install it.", h.Hud.LastOrDefault());
+        Assert.Equal("SampleImages 1.0.1 is available. Click the tray icon to install it.", h.Hud.LastOrDefault());
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class UpdateCheckerTests
         var vm = new FlyoutViewModel(h.Model, h.Queue, h.Time, () => { }, () => { }, _ => { });
         Assert.Null(vm.Notice);
         await h.Model.Updates.CheckNowAsync();
-        Assert.Equal("Capture 1.0.1 is available.", vm.Notice?.Text);
+        Assert.Equal("SampleImages 1.0.1 is available.", vm.Notice?.Text);
         Assert.Equal("Install…", vm.Notice?.ActionLabel);
         vm.Notice!.Action!();
         Assert.True(await AppHarness.Eventually(() => updates.Installs == 1));
@@ -180,7 +180,7 @@ public class UpdateCheckerTests
         var vm = new FlyoutViewModel(h.Model, h.Queue, h.Time, () => { }, () => { }, _ => { });
         h.Model.HotkeyNotice = "Ctrl+Shift+4 is taken by another app. Choose another shortcut in Settings.";
         await h.Model.Updates.CheckNowAsync();
-        Assert.Equal("Capture 1.0.1 is available.", vm.Notice?.Text);
+        Assert.Equal("SampleImages 1.0.1 is available.", vm.Notice?.Text);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class UpdateCheckerTests
     {
         using var h = await AppHarness.CreateAsync(token: "tok", updates: new FakeUpdates { CurrentVersion = "1.2.3" });
         var vm = new SettingsViewModel(h.Model, new FakeLoginItem(), "C:\\x", _ => { });
-        Assert.Equal("You're on Capture 1.2.3.", vm.UpdateHint);
+        Assert.Equal("You're on SampleImages 1.2.3.", vm.UpdateHint);
         Assert.True(vm.CanCheckForUpdates);
         Assert.True(vm.CheckUpdates);
         vm.CheckUpdates = false;
@@ -209,7 +209,7 @@ public class UpdateCheckerTests
     {
         using var h = await AppHarness.CreateAsync(token: "tok", updates: new FakeUpdates { Installed = false, CurrentVersion = "1.2.3" });
         var vm = new SettingsViewModel(h.Model, new FakeLoginItem(), "C:\\x", _ => { });
-        Assert.Equal("You're on Capture 1.2.3. Updates work in the installed app.", vm.UpdateHint);
+        Assert.Equal("You're on SampleImages 1.2.3. Updates work in the installed app.", vm.UpdateHint);
         Assert.False(vm.CanCheckForUpdates);
         Assert.False(vm.CheckUpdates);
     }

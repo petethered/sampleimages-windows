@@ -16,7 +16,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public const string SignOutHint = "Removes this PC's sign-in from Credential Manager. To remove it from your account too, sign it out on the web under Settings → Devices.";
     public const string SignedOutHint = "Sign in to upload your captures and get their links.";
     public const string DataHint = "The newest 50 are kept on this PC; everything is on the web.";
-    public const string PinHint = "Pin Capture so it's always in the taskbar corner: drag its icon out of the ^ overflow next to the clock.";
+    public const string PinHint = "Pin SampleImages so it's always in the taskbar corner: drag its icon out of the ^ overflow next to the clock.";
     public const string AlwaysSkippedHint = "Password managers are always skipped.";
     public const string NoAppsHint = "No apps. Password managers are always skipped.";
     public const string BrowserHint = "Works with Edge, Chrome, Firefox and most other browsers. Turn this off to keep only the app and window title.";
@@ -76,7 +76,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string AccountStatus => (Verified ? "Verified" : "Not verified yet: check your inbox") + (model.Live ? " · live updates on" : "");
 
     public const string LiveOnHint = "On: captures from your other devices appear in the tray as they're made.";
-    public const string LiveOffHint = "Off: they'll appear when Capture next connects.";
+    public const string LiveOffHint = "Off: they'll appear when SampleImages next connects.";
     public string LiveHint => model.Live ? LiveOnHint : LiveOffHint;
 
     bool CanSignIn() => !model.SignInBusy && !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrEmpty(Password);
@@ -310,8 +310,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool CanCheckForUpdates => model.Updates.Installed;
 
     public string UpdateHint => model.Updates.Installed
-        ? $"You're on Capture {model.Updates.CurrentVersion}."
-        : $"You're on Capture {model.Updates.CurrentVersion}. {NotInstalledNote}";
+        ? $"You're on SampleImages {model.Updates.CurrentVersion}."
+        : $"You're on SampleImages {model.Updates.CurrentVersion}. {NotInstalledNote}";
 
     [RelayCommand]
     Task CheckNow() => model.Updates.CheckNowAsync();

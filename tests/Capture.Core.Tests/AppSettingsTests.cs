@@ -14,7 +14,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         var s = AppSettings.Load(FreshPath());
         Assert.Equal(new Uri("https://api.sampleimages.com"), s.ApiBase);
-        Assert.Equal(new Uri("https://capture.sampleimages.com"), AppSettings.WebBase);
+        Assert.Equal(new Uri("https://sampleimages.com"), AppSettings.WebBase);
         Assert.False(s.Paused);
         Assert.Equal(HotkeyCopies.DefaultLink, s.ControlShift4Copies);
         Assert.Equal(FolderWatchMode.Auto, s.FolderWatch);

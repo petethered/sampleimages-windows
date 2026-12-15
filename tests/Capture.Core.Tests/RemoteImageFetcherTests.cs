@@ -66,7 +66,7 @@ public class RemoteImageFetcherTests
         var stub = new StubHandler(new StubReply.Http(200, "GIF89a-pixels"));
         var bytes = await new RemoteImageFetcher(Public, handler: stub).FetchAsync(new Uri("https://cdn.example/a.gif"));
         Assert.Equal("GIF89a-pixels"u8.ToArray(), bytes);
-        Assert.Equal("Capture/1.0 (+https://capture.sampleimages.com)", stub.Last!.Header("User-Agent"));
+        Assert.Equal("SampleImages/1.0 (+https://sampleimages.com)", stub.Last!.Header("User-Agent"));
         Assert.Equal("image/*", stub.Last.Header("Accept"));
         Assert.Null(stub.Last.Header("Cookie"));
     }

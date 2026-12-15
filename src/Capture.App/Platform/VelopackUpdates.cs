@@ -6,13 +6,13 @@ using SimpleWebSource = Velopack.Sources.SimpleWebSource;
 namespace Capture.App.Platform;
 
 /// <summary>
-/// Updates from capture.sampleimages.com/download/windows/ through Velopack. Each architecture has its
+/// Updates from sampleimages.com/download/windows/ through Velopack. Each architecture has its
 /// own channel (<c>win-x64</c>, <c>win-arm64</c>), so a copy only ever sees builds for its own CPU.
 /// </summary>
 /// <param name="quit">Quits the app cleanly (on the UI thread); Velopack applies the update once it has exited.</param>
 public sealed class VelopackUpdates(Action quit) : IUpdateSource
 {
-    public const string FeedUrl = "https://capture.sampleimages.com/download/windows/";
+    public const string FeedUrl = "https://sampleimages.com/download/windows/";
 
     readonly UpdateManager manager = new(new SimpleWebSource(FeedUrl), new UpdateOptions { ExplicitChannel = Channel });
     UpdateInfo? found;

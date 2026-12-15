@@ -37,12 +37,12 @@ public sealed class EnumEquals : IValueConverter
         value is true && parameter is string name ? Enum.Parse(targetType, name) : Binding.DoNothing;
 }
 
-/// <summary>The window title: "Capture Settings — Account".</summary>
+/// <summary>The window title: "SampleImages Settings — Account".</summary>
 public sealed class SettingsTitle : IValueConverter
 {
     public static SettingsTitle Instance { get; } = new();
 
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => $"Capture Settings — {value}";
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => $"SampleImages Settings — {value}";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

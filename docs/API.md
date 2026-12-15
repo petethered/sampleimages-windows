@@ -16,11 +16,11 @@ Source files:
 |---|---|---|
 | API | `https://api.sampleimages.com` | Every `/api/...` call. The default base. |
 | Image links | `https://capture.sampleimages.com/i/...` | Returned in capture responses. Never build them yourself; use the URLs the API gives you. |
-| Web app | `https://capture.sampleimages.com` | Opened by the footer's "Open web app". Not overridable. |
+| Web app | `https://sampleimages.com` | Opened by the footer's "Open web app". Not overridable. |
 
-**The `apiBase` override.** On the Mac, the UserDefaults key `apiBase` (a full URL such as `http://localhost:8080`) replaces the API base. It's for development only, has no UI, and is read once at launch (`AppSettings.swift`, tested by `AppSettingsTests.apiBaseOverride`). For Windows, use the same key name in `settings.json`, with the same meaning. The web base (`webBase`) is always `https://capture.sampleimages.com`.
+**The `apiBase` override.** On the Mac, the UserDefaults key `apiBase` (a full URL such as `http://localhost:8080`) replaces the API base. It's for development only, has no UI, and is read once at launch (`AppSettings.swift`, tested by `AppSettingsTests.apiBaseOverride`). For Windows, use the same key name in `settings.json`, with the same meaning. The web base (`webBase`) is always `https://sampleimages.com`.
 
-The desktop client calls `api.sampleimages.com` directly. It doesn't need CORS. (The web app calls `capture.sampleimages.com/api/` same-origin for CORS reasons that don't apply to a desktop client.)
+The desktop client calls `api.sampleimages.com` directly. It doesn't need CORS. (The web app calls `sampleimages.com/api/` same-origin for CORS reasons that don't apply to a desktop client.)
 
 ---
 

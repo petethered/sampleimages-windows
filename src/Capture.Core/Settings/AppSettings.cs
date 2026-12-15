@@ -19,7 +19,7 @@ public enum SettingsTab { Account, Capture, Shortcut, General }
 public sealed class AppSettings
 {
     public static Uri DefaultApiBase { get; } = new("https://api.sampleimages.com");
-    public static Uri WebBase { get; } = new("https://capture.sampleimages.com");
+    public static Uri WebBase { get; } = new("https://sampleimages.com");
 
     /// <summary>Process names (no ".exe", any case) of password managers and credential prompts.</summary>
     public static IReadOnlyList<string> DefaultExcludedApps { get; } =

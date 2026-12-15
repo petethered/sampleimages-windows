@@ -1,6 +1,6 @@
 # windows/CLAUDE.md
 
-**Capture for Windows**: a tray app that does for Windows what `mac/` does for the Mac. Every screenshot and copied image becomes a link that a remote Claude session (over SSH) can fetch, and the tray flyout shows recent captures. It talks to the same live API (api.sampleimages.com) and the same web app (capture.sampleimages.com) as the Mac app.
+**Capture for Windows**: a tray app that does for Windows what `mac/` does for the Mac. Every screenshot and copied image becomes a link that a remote Claude session (over SSH) can fetch, and the tray flyout shows recent captures. It talks to the same live API (api.sampleimages.com) and the same web app (sampleimages.com, formerly capture.sampleimages.com) as the Mac app. People see it as **SampleImages** since 1.0.1; the code, data folder and package ID keep the name Capture (`docs/API-CHANGES.md` item 4).
 
 You are probably an agent on a Windows PC with this repo cloned. Read these first, in order:
 
@@ -112,7 +112,7 @@ These carry over from the rest of the repo, and they are not optional.
 From the feasibility report; check them on the real machine.
 
 - **Win11 hides new tray icons in the overflow.** First run must tell the user to pin it, with a picture.
-- **Tray icons aren't drop targets.** Drops go on the open flyout, plus a Send To → Capture shortcut (later phase).
+- **Tray icons aren't drop targets.** Drops go on the open flyout, plus a Send To → SampleImages shortcut (later phase).
 - **Clipboard:**
   - `AddClipboardFormatListener` → `WM_CLIPBOARDUPDATE`, so there's no polling.
   - Other apps hold the clipboard open, so retry reads.
@@ -144,7 +144,7 @@ What it does:
    - the tools (Windows SDK `makeappx`/`signtool`, `vpk` from `windows\dotnet-tools.json`, the Artifact Signing dlib);
    - `az account show` and `gh auth status`;
    - a clean, pushed `main`;
-   - `VERSION` above the live `https://capture.sampleimages.com/download/latest-windows.json`. A missing file needs `-FirstRelease`; an unreadable one stops the release.
+   - `VERSION` above the live `https://sampleimages.com/download/latest-windows.json`. A missing file needs `-FirstRelease`; an unreadable one stops the release.
 2. **For x64 and ARM64:**
    - `dotnet publish`, self-contained (.NET bundled, as Pete chose on 2026-12-15);
    - pack the share package (`packaging\share`) with `makeappx`;
@@ -160,7 +160,7 @@ What it does:
 - `Program.Main` runs Velopack's hooks first.
 - Install and update register the share package (`Platform\ShareRegistration.cs`), with the install folder as its external location.
 - Uninstall turns off launch at login and removes the package, and keeps `%LOCALAPPDATA%\Capture\`.
-- `UpdateChecker` checks the feed daily (Settings → General). A found update shows "Capture x is available." → Install… in the flyout.
+- `UpdateChecker` checks the feed daily (Settings → General). A found update shows "SampleImages x is available." → Install… in the flyout.
 
 **The share target** works only in an installed, signed copy: Windows accepts the share package only once it's signed, and its Publisher must match the certificate's subject exactly (`CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US`, also in `src\Capture.App\app.manifest`). A share starts `Capture.exe` with a `ShareOperation`:
 1. It copies the images into `%LOCALAPPDATA%\Capture\share\<id>\`.

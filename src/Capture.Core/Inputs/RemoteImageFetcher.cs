@@ -61,7 +61,7 @@ public sealed partial class RemoteImageFetcher : IRemoteImageFetcher
             {
                 pinned[current.IdnHost] = await CheckAsync(current, cts.Token);
                 using var request = new HttpRequestMessage(HttpMethod.Get, current);
-                request.Headers.TryAddWithoutValidation("User-Agent", "Capture/1.0 (+https://capture.sampleimages.com)");
+                request.Headers.TryAddWithoutValidation("User-Agent", "SampleImages/1.0 (+https://sampleimages.com)");
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("image/*"));
                 using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token);
                 var status = (int)response.StatusCode;

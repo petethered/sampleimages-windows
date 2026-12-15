@@ -302,7 +302,7 @@
             <StackPanel Visibility="{Binding Tab, Converter={x:Static ui:EnumVisible.Instance}, ConverterParameter=General}">
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Startup" />
-                    <CheckBox Content="Open Capture at login" IsChecked="{Binding LaunchAtLogin}" Margin="0,4,0,0" />
+                    <CheckBox Content="Open SampleImages at login" IsChecked="{Binding LaunchAtLogin}" Margin="0,4,0,0" />
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Updates" />

@@ -33,6 +33,10 @@ public partial class App : Application
     SettingsWindow? settingsWindow;
     string root = "";
 
+    /// <summary>The name people read. The assembly, data folder and package ID keep "Capture" (API-CHANGES.md item 4).</summary>
+    internal const string ProductName = "SampleImages";
+    internal const string StartFailedMessage = "SampleImages couldn't start. Restart your PC and try again; if it keeps happening, reinstall SampleImages.";
+
     /// <summary>%LOCALAPPDATA%\Capture, or CAPTURE_DATA_DIR (development only, to run against a scratch folder).</summary>
     public static string DataRoot() =>
         Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR") is { Length: > 0 } dev ? dev : LocalStore.DefaultRoot;
@@ -77,8 +81,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("startup failed: {E}", ex);
-            MessageBox.Show("Capture couldn't start. Restart your PC and try again; if it keeps happening, reinstall Capture.",
-                "Capture", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(StartFailedMessage, ProductName, MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }

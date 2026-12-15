@@ -164,7 +164,7 @@ public class CaptureEngineTests
         h.Advance(61);
         await h.UploadAsync();
         Assert.Equal("something the user copied since", h.Writer.Text);
-        Assert.Equal("Link ready in Capture", h.LastHud);
+        Assert.Equal("Link ready in SampleImages", h.LastHud);
     }
 
     [Fact]

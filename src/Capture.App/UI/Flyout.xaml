@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:Capture.App.UI"
         xmlns:vm="clr-namespace:Capture.App.ViewModels"
-        Title="Capture" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Title="SampleImages" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" SizeToContent="Height" Width="396" AllowDrop="True"
         FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}" Foreground="{DynamicResource Text}"
         d:DataContext="{d:DesignInstance vm:FlyoutViewModel}"
@@ -187,7 +187,7 @@
                     <TextBlock Margin="26,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextSecondary}"
                                Text="Search text in captures" Visibility="{Binding Query, Converter={StaticResource Shown}, ConverterParameter=invert}" />
                 </Grid>
-                <TextBlock VerticalAlignment="Center" FontSize="{StaticResource TitleSize}" FontWeight="SemiBold" Text="Capture" />
+                <TextBlock VerticalAlignment="Center" FontSize="{StaticResource TitleSize}" FontWeight="SemiBold" Text="SampleImages" />
             </DockPanel>
 
             <!-- One notice -->

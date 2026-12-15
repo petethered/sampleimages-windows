@@ -90,10 +90,10 @@ public sealed class TrayIcon : IDisposable
 
     public static string Tooltip(TrayState state) => state switch
     {
-        TrayState.Paused => "Capture: paused",
-        TrayState.Warning => "Capture: needs attention",
-        TrayState.Uploading => "Capture: uploading",
-        _ => "Capture",
+        TrayState.Paused => "SampleImages: paused",
+        TrayState.Warning => "SampleImages: needs attention",
+        TrayState.Uploading => "SampleImages: uploading",
+        _ => "SampleImages",
     };
 
     void OnModelChanged(object? sender, PropertyChangedEventArgs e)

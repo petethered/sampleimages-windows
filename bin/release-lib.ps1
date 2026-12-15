@@ -1,5 +1,10 @@
 # Helpers for release.ps1, kept apart so test-release.ps1 can check them (as mac/bin/release-lib.sh).
 
+# The name people read (installer, Start-menu shortcut, download names) and where releases are served.
+# The package ID, channels and Capture.exe keep the old name: an installed 1.0.0 finds updates by them.
+$script:ProductName = 'SampleImages'
+$script:DownloadSite = 'https://sampleimages.com/download'
+
 <#
   The version gate. The new version must be x.y.z and above the live latest-windows.json, like the Mac's
   rule. A missing live file (404) is only allowed with -FirstRelease; an unreadable one always stops,
@@ -20,7 +25,7 @@ function Test-ReleaseVersion([string]$New, [int]$LiveStatus, [string]$LiveBody =
 }
 
 <# The installer's download name. Versioned, because installers are cached for good once uploaded. #>
-function Get-SetupName([string]$Version, [string]$Arch) { "Capture-$Version-$Arch-Setup.exe" }
+function Get-SetupName([string]$Version, [string]$Arch) { "${script:ProductName}-$Version-$Arch-Setup.exe" }
 
 <# latest-windows.json, which the web download page reads: version, publishedAt, and x64/arm64 { url, size }. #>
 function New-LatestJson([string]$Version, [long]$PublishedAt, [hashtable]$Assets) {
