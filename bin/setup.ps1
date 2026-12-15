@@ -1,4 +1,3 @@
-#Requires -Version 7
 <#
 .SYNOPSIS
   Checks that this Windows machine can build Capture for Windows. Verbose; ends with a SUMMARY block.
@@ -10,6 +9,30 @@
 #>
 param([switch]$Install)
 $ErrorActionPreference = 'Continue'
+
+# Windows ships PowerShell 5.1; every Capture script needs PowerShell 7. This block runs under 5.1
+# (so this file has no #Requires line and stays plain ASCII): it installs PowerShell 7 with -Install,
+# then runs this script again in it.
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    Write-Host "This is Windows PowerShell $($PSVersionTable.PSVersion). The Capture scripts need PowerShell 7." -ForegroundColor Yellow
+    $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    if (-not $pwsh -and $Install) {
+        Write-Host 'Installing PowerShell 7: winget install --id Microsoft.PowerShell -e' -ForegroundColor Cyan
+        winget install --id Microsoft.PowerShell -e --accept-source-agreements --accept-package-agreements
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+        $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    }
+    if (-not $pwsh -and (Test-Path "$env:ProgramFiles\PowerShell\7\pwsh.exe")) { $pwsh = "$env:ProgramFiles\PowerShell\7\pwsh.exe" }
+    if (-not $pwsh) {
+        Write-Host 'PowerShell 7 is not installed. Run  windows\bin\setup.ps1 -Install  to install it, or  winget install --id Microsoft.PowerShell -e' -ForegroundColor Red
+        exit 1
+    }
+    Write-Host 'Running again in PowerShell 7. Use pwsh from now on.' -ForegroundColor Cyan
+    $again = @('-NoProfile', '-File', $PSCommandPath)
+    if ($Install) { $again += '-Install' }
+    & $pwsh @again
+    exit $LASTEXITCODE
+}
 . "$PSScriptRoot\lib.ps1"
 $root = Get-RepoRoot
 $failed = 0
@@ -23,7 +46,7 @@ $build = [int]$os.BuildNumber
 $arch = $env:PROCESSOR_ARCHITECTURE
 Add-Note "windows: $($os.Caption) build $build ($arch)"
 if ($build -ge 22000) { Write-Ok "$($os.Caption), build $build, $arch" }
-elseif ($build -ge 19045) { Write-Warn "Windows 10 build $build: supported, but tray overflow and Snipping Tool behave differently from Windows 11" }
+elseif ($build -ge 19045) { Write-Warn "Windows 10 build ${build}: supported, but tray overflow and Snipping Tool behave differently from Windows 11" }
 else { Write-Fail "build $build is older than Windows 10 22H2 (19045)"; $failed++ }
 
 # --- Tools --------------------------------------------------------------------

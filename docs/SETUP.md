@@ -9,7 +9,7 @@ CI builds both architectures either way.
 
 ## 1. Install tools
 
-From PowerShell (run `windows\bin\setup.ps1 -Install` after cloning to do this for you):
+From any PowerShell. Windows' built-in PowerShell 5.1 is fine for `setup.ps1 -Install`: it installs PowerShell 7, then runs itself again in it. Every other script needs PowerShell 7, so open `pwsh` from then on. The manual equivalent:
 
 ```powershell
 winget install --id Microsoft.PowerShell -e          # PowerShell 7
