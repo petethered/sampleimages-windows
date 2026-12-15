@@ -88,7 +88,7 @@ public partial class App : Application
         var clipboard = new Win32Clipboard(() => hidden.Handle);
         var listener = new ClipboardListener(clipboard, context, () => settings.ExcludedBundleIDs);
         var writer = new ClipboardWriter(clipboard, listener);
-        var engine = new CaptureEngine(settings, store, queue, api, new WicImageNormalizer(), new NoAnalysis(), context, writer, TimeProvider.System);
+        var engine = new CaptureEngine(settings, store, queue, api, new WicImageNormalizer(), new WindowsOcr(), context, writer, TimeProvider.System);
         var folder = new ScreenshotFolder(ScreenshotFolder.LocateScreenshots, TimeProvider.System);
         var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post);
         listener.Listen(hidden);

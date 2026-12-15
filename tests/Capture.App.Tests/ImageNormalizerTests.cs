@@ -91,8 +91,16 @@ public class ImageNormalizerTests
     public void SmallImagesAreNotEnlargedForThumbnails() =>
         Assert.Equal((100, 50), ImageFixtures.Size(normalizer.Thumbnail(ImageFixtures.Encode(ImageFixtures.Blocks(100, 50), "png"))));
 
-    [Fact(Skip = "phase 2: OCR decodes images")]
-    public void DecodesForAnalysis() { }
+    [Fact]
+    public async Task DecodesForAnalysis()
+    {
+        ImageAnalyzerTests.RequireOcr();
+        // A BMP is normalised to PNG or JPEG; OCR must read what Normalize hands on.
+        var bmp = ImageFixtures.Encode(BitmapFrame.Create(new PngBitmapDecoder(new MemoryStream(ImageAnalyzerTests.Text("Error 502 Bad Gateway")),
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0]), "bmp");
+        var n = normalizer.Normalize(bmp)!;
+        Assert.Contains("502", (await new WindowsOcr().AnalyzeAsync(n.Data, CancellationToken.None)).Ocr);
+    }
 
     [Fact(Skip = "mac only: Windows has no screenshot marker; screenshots are known by their source")]
     public void MacOSScreenshotMarkerDetected() { }
