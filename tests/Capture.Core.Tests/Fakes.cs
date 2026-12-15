@@ -83,3 +83,75 @@ public static class Samples
         return new RemoteCapture(id, shared ? share : priv, share, priv, shared, 1_797_273_334);
     }
 }
+
+/// <summary>A scripted <see cref="ICaptureApi"/>. Each upload takes the next scripted result (the last one repeats).</summary>
+public sealed class FakeApi : ICaptureApi
+{
+    public abstract record Upload
+    {
+        public sealed record Ok(UploadResult Result) : Upload;
+        public sealed record Fail(ApiException Error) : Upload;
+    }
+
+    public static Upload OkUpload(RemoteCapture? capture = null) => new Upload.Ok(new UploadResult(capture ?? Samples.Remote(), false));
+    public static Upload FailUpload(ApiErrorKind kind, int? status = null, string? message = null) =>
+        new Upload.Fail(new ApiException(kind, status, message));
+
+    readonly Queue<Upload> uploads;
+    readonly List<string> uploadedFilenames = [];
+    readonly List<CaptureMeta> uploadedMetas = [];
+    readonly List<string> fetched = [];
+    readonly List<(string, bool)> shared = [];
+    readonly Lock gate = new();
+
+    public FakeApi(params Upload[] uploads) => this.uploads = new(uploads.Length > 0 ? uploads : [OkUpload()]);
+
+    /// <summary>What <see cref="GetCaptureAsync"/> and <see cref="SetSharedAsync"/> start from, or throw.</summary>
+    public Func<string, RemoteCapture> Capture { get; set; } = id => Samples.Remote(id);
+    public Func<Account> Me { get; set; } = () => new Account("test@example.com", true);
+    public Func<SignInResult> SignIn { get; set; } = () => new SignInResult("token", true);
+    /// <summary>Called inside each upload before it answers (tests use it to hold an upload open).</summary>
+    public Func<Task>? DuringUpload { get; set; }
+
+    public IReadOnlyList<string> UploadedFilenames { get { lock (gate) return [.. uploadedFilenames]; } }
+    public IReadOnlyList<CaptureMeta> UploadedMetas { get { lock (gate) return [.. uploadedMetas]; } }
+    public IReadOnlyList<string> Fetched { get { lock (gate) return [.. fetched]; } }
+    public IReadOnlyList<(string Id, bool Shared)> Shared { get { lock (gate) return [.. shared]; } }
+    public int UploadCount => UploadedFilenames.Count;
+
+    public Task<SignInResult> SignInAsync(string email, string password, string deviceName, CancellationToken ct = default) =>
+        Task.FromResult(SignIn());
+
+    public async Task<UploadResult> UploadAsync(byte[] file, string mime, string filename, CaptureMeta meta, CancellationToken ct = default)
+    {
+        Upload next;
+        lock (gate)
+        {
+            uploadedFilenames.Add(filename);
+            uploadedMetas.Add(meta);
+            next = uploads.Count > 1 ? uploads.Dequeue() : uploads.Peek();
+        }
+        if (DuringUpload is { } during) await during();
+        return next switch
+        {
+            Upload.Ok ok => ok.Result,
+            Upload.Fail fail => throw fail.Error,
+            _ => throw new InvalidOperationException(),
+        };
+    }
+
+    public Task<RemoteCapture> GetCaptureAsync(string publicId, CancellationToken ct = default)
+    {
+        lock (gate) fetched.Add(publicId);
+        return Task.FromResult(Capture(publicId));
+    }
+
+    public Task<RemoteCapture> SetSharedAsync(string publicId, bool isShared, CancellationToken ct = default)
+    {
+        lock (gate) shared.Add((publicId, isShared));
+        var c = Capture(publicId);
+        return Task.FromResult(c with { Shared = isShared, Url = isShared ? c.ShareUrl : c.PrivateUrl });
+    }
+
+    public Task<Account> MeAsync(CancellationToken ct = default) => Task.FromResult(Me());
+}
