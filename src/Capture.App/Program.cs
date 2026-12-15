@@ -22,6 +22,7 @@ public static class Program
         // one. Otherwise carry on as the app, which picks the files up from the share inbox at start-up.
         if (ShareActivation.Current() is { } shared)
         {
+            StartLog();
             var inbox = ShareInbox.For(App.DataRoot());
             var paths = Task.Run(() => ShareReceiver.CollectAsync(shared, inbox)).GetAwaiter().GetResult();
             if (paths.Count == 0 || Task.Run(() => ShareHandoff.TrySendAsync(ShareHandoff.PipeName, paths)).GetAwaiter().GetResult()) return;
@@ -32,5 +33,17 @@ public static class Program
         app.Run();
     }
 
-    static InstallHooks Hooks() => new(new ShareRegistration(), LoginItem.ForCurrentUser());
+    /// <summary>The hooks and a share launch run without the WPF app, so they start the log themselves.</summary>
+    static void StartLog()
+    {
+        var root = App.DataRoot();
+        Directory.CreateDirectory(root);
+        Capture.Core.Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
+    }
+
+    static InstallHooks Hooks()
+    {
+        StartLog();
+        return new(new ShareRegistration(), LoginItem.ForCurrentUser());
+    }
 }

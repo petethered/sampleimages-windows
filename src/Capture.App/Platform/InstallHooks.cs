@@ -19,12 +19,21 @@ public interface IShareRegistration
 /// </summary>
 public sealed class InstallHooks(IShareRegistration share, ILoginItem login)
 {
-    public Task AfterInstallAsync(string installDir) => RegisterAsync(installDir);
+    public Task AfterInstallAsync(string installDir)
+    {
+        Log.Info("installed");
+        return RegisterAsync(installDir);
+    }
 
-    public Task AfterUpdateAsync(string installDir) => RegisterAsync(installDir);
+    public Task AfterUpdateAsync(string installDir)
+    {
+        Log.Info("updated");
+        return RegisterAsync(installDir);
+    }
 
     public async Task BeforeUninstallAsync()
     {
+        Log.Info("uninstalling: launch at login off, share target removed; captures kept");
         login.SetEnabled(false);
         try { await share.RemoveAsync(); }
         catch (Exception e) { Log.Error("share target not removed: {E}", e); }
