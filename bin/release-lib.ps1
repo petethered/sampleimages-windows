@@ -1,0 +1,40 @@
+# Helpers for release.ps1, kept apart so test-release.ps1 can check them (as mac/bin/release-lib.sh).
+
+$script:Signer = 'MEEZER LLC'
+
+<#
+  The version gate. The new version must be x.y.z and above the live latest-windows.json, like the Mac's
+  rule. A missing live file (404) is only allowed with -FirstRelease; an unreadable one always stops,
+  rather than assume a first release.
+#>
+function Test-ReleaseVersion([string]$New, [int]$LiveStatus, [string]$LiveBody = '', [switch]$FirstRelease) {
+    if ($New -notmatch '^\d+\.\d+\.\d+$') { return @{ Ok = $false; Message = "windows/VERSION must be x.y.z, not '$New'" } }
+    if ($LiveStatus -eq 404) {
+        if ($FirstRelease) { return @{ Ok = $true; Message = "first release: $New" } }
+        return @{ Ok = $false; Message = 'no live latest-windows.json: pass -FirstRelease if this really is the first release' }
+    }
+    if ($LiveStatus -ne 200) { return @{ Ok = $false; Message = "couldn't read the live latest-windows.json (HTTP $LiveStatus)" } }
+    try { $live = ($LiveBody | ConvertFrom-Json).version } catch { $live = $null }
+    if ($live -notmatch '^\d+\.\d+\.\d+$') { return @{ Ok = $false; Message = "the live latest-windows.json has no readable version" } }
+    if ($FirstRelease) { return @{ Ok = $false; Message = "-FirstRelease, but $live is already live" } }
+    if ([version]$New -le [version]$live) { return @{ Ok = $false; Message = "windows/VERSION $New isn't above the live ${live}: bump it" } }
+    return @{ Ok = $true; Message = "$New is above the live $live" }
+}
+
+<# The installer's download name. Versioned, because installers are cached for good once uploaded. #>
+function Get-SetupName([string]$Version, [string]$Arch) { "Capture-$Version-$Arch-Setup.exe" }
+
+<# latest-windows.json, which the web download page reads: version, publishedAt, and x64/arm64 { url, size }. #>
+function New-LatestJson([string]$Version, [long]$PublishedAt, [hashtable]$Assets) {
+    [ordered]@{
+        version     = $Version
+        publishedAt = $PublishedAt
+        x64         = [ordered]@{ url = $Assets.x64.Url; size = [long]$Assets.x64.Size }
+        arm64       = [ordered]@{ url = $Assets.arm64.Url; size = [long]$Assets.arm64.Size }
+    } | ConvertTo-Json -Depth 3
+}
+
+<# The files whose signtool verify failed or whose signer isn't MEEZER LLC. Each result: @{ File; ExitCode; Signer }. #>
+function Get-UnsignedFiles([object[]]$Results) {
+    @($Results | Where-Object { $_.ExitCode -ne 0 -or $_.Signer -ne $script:Signer } | ForEach-Object { $_.File })
+}

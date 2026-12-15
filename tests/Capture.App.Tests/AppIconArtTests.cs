@@ -60,6 +60,26 @@ public class AppIconArtTests
         Assert.True(IsAccent(bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 6)), "Capture.exe shows the orange icon");
     }
 
+    [Theory]
+    [InlineData("Square44x44Logo.png", 44)]
+    [InlineData("Square150x150Logo.png", 150)]
+    [InlineData("StoreLogo.png", 50)]
+    public void SharePackageLogosAreTheArt(string name, int size) => Sta.Run(() =>
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "packaging", "share", "Assets", name));
+        // Set CAPTURE_WRITE_ICON=1 to regenerate them too.
+        if (Environment.GetEnvironmentVariable("CAPTURE_WRITE_ICON") == "1")
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, AppIconArt.RenderPng(size));
+        }
+        Assert.True(File.Exists(path), $"{name} is missing (CAPTURE_WRITE_ICON=1 makes it)");
+        using var bitmap = new Bitmap(path);
+        Assert.Equal(size, bitmap.Width);
+        Assert.Equal(size, bitmap.Height);
+        Assert.True(IsAccent(bitmap.GetPixel(size / 2, size / 8)), $"{name} is the orange art");
+    });
+
     static int[] IcoSizes(byte[] ico)
     {
         var count = BitConverter.ToUInt16(ico, 4);

@@ -80,5 +80,13 @@ if ($hits) {
     Write-Fail "$(@($hits).Count) log call(s) may leak user data (mark a reviewed false positive with  // privacy-check: allow)"; $failed++
 } else { Write-Ok 'no log call passes user data'; Add-Note 'privacy check: ok' }
 
+# --- The release script's helpers ------------------------------------------------------
+Write-Step 'release-lib tests'
+$releaseLog = Join-Path $out 'release-lib.log'
+pwsh -NoProfile -File (Join-Path $PSScriptRoot 'test-release.ps1') *> $releaseLog
+$releaseLine = (Get-Content $releaseLog | Select-String '^release-lib tests:' | Select-Object -Last 1).Line
+if ($LASTEXITCODE -eq 0) { Write-Ok $releaseLine; Add-Note $releaseLine }
+else { Write-Fail "$releaseLine, see windows\artifacts\check\release-lib.log"; $failed++ }
+
 if ($failed -eq 0) { Write-Summary 'OK' } else { Write-Summary 'FAIL' }
 exit $failed

@@ -1,0 +1,60 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+  Tests release-lib.ps1: the version gate, latest-windows.json and the signature check. check.ps1 runs it.
+#>
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\lib.ps1"
+. "$PSScriptRoot\release-lib.ps1"
+$script:failures = 0
+$script:passes = 0
+function Assert-That([string]$Name, [scriptblock]$Test) {
+    try {
+        if (& $Test) { $script:passes++; Write-Ok $Name } else { $script:failures++; Write-Fail $Name }
+    } catch { $script:failures++; Write-Fail "$Name ($($_.Exception.Message))" }
+}
+
+Write-Banner 'Capture release-lib tests'
+
+$live = '{"version":"1.0.0","publishedAt":1797300000,"x64":{"url":"u","size":1},"arm64":{"url":"u","size":1}}'
+Assert-That 'newer version passes' { (Test-ReleaseVersion -New '1.0.1' -LiveStatus 200 -LiveBody $live).Ok }
+Assert-That 'same version stops' { -not (Test-ReleaseVersion -New '1.0.0' -LiveStatus 200 -LiveBody $live).Ok }
+Assert-That 'older version stops' { -not (Test-ReleaseVersion -New '0.9.9' -LiveStatus 200 -LiveBody $live).Ok }
+Assert-That '1.0.10 is newer than 1.0.9' { (Test-ReleaseVersion -New '1.0.10' -LiveStatus 200 -LiveBody '{"version":"1.0.9"}').Ok }
+Assert-That 'missing live file needs -FirstRelease' {
+    -not (Test-ReleaseVersion -New '1.0.0' -LiveStatus 404).Ok -and (Test-ReleaseVersion -New '1.0.0' -LiveStatus 404 -FirstRelease).Ok
+}
+Assert-That 'unreadable live file stops, even with -FirstRelease' {
+    -not (Test-ReleaseVersion -New '1.0.0' -LiveStatus 500 -FirstRelease).Ok -and
+    -not (Test-ReleaseVersion -New '1.0.0' -LiveStatus 200 -LiveBody 'not json' -FirstRelease).Ok
+}
+Assert-That '-FirstRelease with a live file stops' { -not (Test-ReleaseVersion -New '1.0.1' -LiveStatus 200 -LiveBody $live -FirstRelease).Ok }
+Assert-That 'version must be x.y.z' { -not (Test-ReleaseVersion -New '1.0' -LiveStatus 404 -FirstRelease).Ok }
+
+$json = New-LatestJson -Version '1.0.0' -PublishedAt 1797400000 -Assets @{
+    x64 = @{ Url = 'https://capture.sampleimages.com/download/windows/Capture-1.0.0-x64-Setup.exe'; Size = 100 }
+    arm64 = @{ Url = 'https://capture.sampleimages.com/download/windows/Capture-1.0.0-arm64-Setup.exe'; Size = 90 }
+} | ConvertFrom-Json
+Assert-That 'latest json shape' {
+    $json.version -eq '1.0.0' -and $json.publishedAt -eq 1797400000 -and
+    $json.x64.url -like '*x64-Setup.exe' -and $json.x64.size -eq 100 -and $json.arm64.size -eq 90 -and
+    @($json.PSObject.Properties.Name).Count -eq 4
+}
+Assert-That 'setup name is versioned' { (Get-SetupName -Version '1.2.3' -Arch 'arm64') -eq 'Capture-1.2.3-arm64-Setup.exe' }
+
+$signed = @(
+    @{ File = 'a.exe'; ExitCode = 0; Signer = 'MEEZER LLC' },
+    @{ File = 'b.dll'; ExitCode = 0; Signer = 'MEEZER LLC' }
+)
+Assert-That 'all signed passes' { @(Get-UnsignedFiles $signed).Count -eq 0 }
+Assert-That 'unsigned file stops the release' {
+    $bad = @(Get-UnsignedFiles ($signed + @(@{ File = 'Setup.exe'; ExitCode = 1; Signer = '' })))
+    @($bad).Count -eq 1 -and $bad[0] -eq 'Setup.exe'
+}
+Assert-That 'someone else''s signature stops the release' {
+    @(Get-UnsignedFiles @(@{ File = 'c.exe'; ExitCode = 0; Signer = 'Contoso' })).Count -eq 1
+}
+
+Add-Note "release-lib tests: $script:passes passed, $script:failures failed"
+if ($script:failures -eq 0) { Write-Summary 'OK' } else { Write-Summary 'FAIL' }
+exit $script:failures

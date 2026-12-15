@@ -1,0 +1,189 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+  Builds a signed Capture for Windows release (x64 and ARM64), checks every signature, writes
+  latest-windows.json, and hands the release to the Mac session as a GitHub release (windows-v<version>).
+  Verbose; ends with a SUMMARY block. See "Releasing" in windows/CLAUDE.md.
+.PARAMETER Notes
+  What changed, in plain words (the GitHub release notes). Required unless -DryRun.
+.PARAMETER FirstRelease
+  Allow a missing live latest-windows.json (only the very first release).
+.PARAMETER NoHandOff
+  Build, sign and verify, but don't create the GitHub release.
+.PARAMETER DryRun
+  Unsigned packaging check: skips signing, the Azure sign-in, the clean-tree and version gates and the
+  hand-off. For testing the build only: its output must never be published.
+.EXAMPLE
+  windows\bin\release.ps1 -Notes "Share target and updates" -NoHandOff
+#>
+param([string]$Notes = '', [switch]$FirstRelease, [switch]$NoHandOff, [switch]$DryRun)
+$ErrorActionPreference = 'Continue'
+. "$PSScriptRoot\lib.ps1"
+. "$PSScriptRoot\release-lib.ps1"
+$sw = [Diagnostics.Stopwatch]::StartNew()
+$repo = Get-RepoRoot
+$win = Join-Path $repo 'windows'
+$packId = 'com.meezer.capturesampleimages'
+$site = 'https://capture.sampleimages.com/download'
+$archs = 'x64', 'arm64'
+if ($DryRun) { $NoHandOff = $true }
+
+function Stop-Release([string]$Why) {
+    Write-Fail $Why
+    Add-Note "took: $([int]$sw.Elapsed.TotalSeconds)s"
+    Write-Summary 'FAIL'
+    exit 1
+}
+
+Write-Banner 'Capture release (Windows)'
+if ($DryRun) { Write-Warn 'dry run: unsigned, nothing handed off; never publish this output' }
+if (-not $DryRun -and $Notes.Trim().Length -eq 0) { Stop-Release 'pass -Notes "what changed"' }
+
+# --- 1. Tools ----------------------------------------------------------------------
+Write-Step 'finding the tools'
+$kits = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+$sdkBin = Get-ChildItem $kits -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending |
+    ForEach-Object { Join-Path $_.FullName 'x64' } | Where-Object { Test-Path (Join-Path $_ 'makeappx.exe') } | Select-Object -First 1
+if (-not $sdkBin) { Stop-Release "no makeappx.exe under $kits (install the Windows SDK, see SIGNING.md)" }
+$makeappx = Join-Path $sdkBin 'makeappx.exe'
+$signtool = Join-Path $sdkBin 'signtool.exe'
+Write-Ok "Windows SDK: $sdkBin"
+Push-Location $win
+dotnet tool restore *> $null
+$vpkOk = $LASTEXITCODE -eq 0
+Pop-Location
+if (-not $vpkOk) { Stop-Release 'dotnet tool restore failed (vpk, in windows\dotnet-tools.json)' }
+Write-Ok 'vpk restored'
+$dlib = $null
+if (-not $DryRun) {
+    $roots = @("$env:LOCALAPPDATA\Microsoft\MicrosoftArtifactSigningClientTools", "$env:LOCALAPPDATA\Microsoft\MicrosoftTrustedSigningClientTools",
+               "${env:ProgramFiles}\Microsoft\ArtifactSigningClientTools", "${env:ProgramFiles(x86)}\Microsoft\ArtifactSigningClientTools")
+    $dlib = $roots | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -Filter Azure.CodeSigning.Dlib.dll -ErrorAction SilentlyContinue } |
+        Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+    if (-not $dlib) { Stop-Release 'no x64 Azure.CodeSigning.Dlib.dll (winget install -e --id Microsoft.Azure.ArtifactSigningClientTools)' }
+    Write-Ok "signing client: $($dlib.FullName)"
+    if (-not (Get-Command az -ErrorAction SilentlyContinue)) { Stop-Release 'Azure CLI missing (winget install -e --id Microsoft.AzureCLI)' }
+    az account show *> $null
+    if ($LASTEXITCODE -ne 0) { Stop-Release 'not signed in to Azure: Pete runs  az login' }
+    Write-Ok 'signed in to Azure'
+}
+if (-not $NoHandOff) {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Stop-Release 'GitHub CLI missing (winget install -e --id GitHub.cli), or pass -NoHandOff' }
+    gh auth status *> $null
+    if ($LASTEXITCODE -ne 0) { Stop-Release 'not signed in to GitHub: Pete runs  gh auth login' }
+    Write-Ok 'signed in to GitHub'
+}
+
+# --- 2. Gates ----------------------------------------------------------------------
+$version = (Get-Content (Join-Path $win 'VERSION') -Raw).Trim()
+Write-Step "checking the tree and version $version"
+$branch = git -C $repo rev-parse --abbrev-ref HEAD
+$dirty = git -C $repo status --porcelain
+git -C $repo fetch -q origin main 2>$null
+$pushed = (git -C $repo rev-parse HEAD) -eq (git -C $repo rev-parse origin/main)
+$tree = if ($branch -ne 'main') { "on $branch, not main" } elseif ($dirty) { 'uncommitted changes' } elseif (-not $pushed) { 'main is not pushed (or is behind origin)' } else { $null }
+if ($tree) { if ($DryRun) { Write-Warn "tree: $tree" } else { Stop-Release "tree: $tree" } } else { Write-Ok 'clean, pushed main' }
+
+try {
+    $resp = Invoke-WebRequest "$site/latest-windows.json" -Headers @{ 'Cache-Control' = 'no-cache' } -SkipHttpErrorCheck -TimeoutSec 15
+    $status = [int]$resp.StatusCode; $body = [string]$resp.Content
+} catch { $status = 0; $body = '' }
+$gate = Test-ReleaseVersion -New $version -LiveStatus $status -LiveBody $body -FirstRelease:$FirstRelease
+if ($gate.Ok) { Write-Ok $gate.Message } elseif ($DryRun) { Write-Warn $gate.Message } else { Stop-Release $gate.Message }
+Add-Note "version: $version"
+
+# --- 3. Build, sign and pack each architecture --------------------------------------
+$out = Join-Path $win "release\$version"
+$work = Join-Path $win 'artifacts\release'
+Remove-Item $out, $work -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $out, $work | Out-Null
+$metadata = Join-Path $win 'signing\metadata.json'
+$signArgs = if ($dlib) { "/fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib `"$($dlib.FullName)`" /dmdf `"$metadata`"" }
+$verifyList = [Collections.Generic.List[string]]::new()
+$assets = @{}
+
+foreach ($arch in $archs) {
+    $publish = Join-Path $work "$arch\publish"
+    Write-Step "publishing $arch (self-contained)"
+    dotnet publish (Join-Path $win 'src\Capture.App') -c Release -r "win-$arch" --self-contained true -o $publish `
+        -p:DebugType=None -p:DebugSymbols=false -nologo -v:quiet *> (Join-Path $work "$arch-publish.log")
+    if ($LASTEXITCODE -ne 0) { Stop-Release "publish $arch failed, see windows\artifacts\release\$arch-publish.log" }
+    Write-Ok "published $arch"
+
+    Write-Step "packing the share package ($arch)"
+    $stage = Join-Path $work "$arch\share"
+    Copy-Item (Join-Path $win 'packaging\share') $stage -Recurse
+    $manifest = Join-Path $stage 'AppxManifest.xml'
+    (Get-Content $manifest -Raw).Replace('__VERSION__', "$version.0") | Set-Content $manifest -NoNewline
+    $msix = Join-Path $publish 'Capture.Share.msix'
+    & $makeappx pack /d $stage /p $msix /nv /o *> (Join-Path $work "$arch-makeappx.log")
+    if ($LASTEXITCODE -ne 0) { Stop-Release "makeappx failed, see windows\artifacts\release\$arch-makeappx.log" }
+    # The package's logos, also beside Capture.exe: a package with external location may read them there.
+    Copy-Item (Join-Path $stage 'Assets') (Join-Path $publish 'Assets') -Recurse -Force
+    Write-Ok "Capture.Share.msix ($arch)"
+
+    $ours = 'Capture.exe', 'Capture.dll', 'Capture.Core.dll', 'Capture.Share.msix' | ForEach-Object { Join-Path $publish $_ }
+    if ($DryRun) { Write-Warn "not signing $arch (dry run)" }
+    else {
+        Write-Step "signing our files ($arch)"
+        pwsh -NoProfile -File (Join-Path $PSScriptRoot 'sign.ps1') @ours *> (Join-Path $work "$arch-sign.log")
+        if ($LASTEXITCODE -ne 0) { Stop-Release "signing $arch failed, see windows\artifacts\release\$arch-sign.log" }
+        Write-Ok "signed Capture.exe, Capture.dll, Capture.Core.dll and the share package ($arch)"
+    }
+    $ours | ForEach-Object { $verifyList.Add($_) }
+
+    Write-Step "vpk pack ($arch)"
+    $vpk = @('vpk', 'pack', '--packId', $packId, '--packVersion', $version, '--packDir', $publish, '--mainExe', 'Capture.exe',
+        '--packTitle', 'Capture', '--packAuthors', 'MEEZER LLC', '--icon', (Join-Path $win 'src\Capture.App\Assets\AppIcon.ico'),
+        '--channel', "win-$arch", '--runtime', "win-$arch", '--outputDir', $out, '--shortcuts', 'StartMenuRoot', '--noPortable')
+    if ($signArgs) { $vpk += @('--signParams', $signArgs) }
+    Push-Location $win
+    dotnet @vpk *> (Join-Path $work "$arch-vpk.log")
+    $packed = $LASTEXITCODE -eq 0
+    Pop-Location
+    if (-not $packed) { Stop-Release "vpk pack $arch failed, see windows\artifacts\release\$arch-vpk.log" }
+    $setup = Get-ChildItem $out -Filter "*win-$arch-Setup.exe" | Select-Object -First 1
+    if (-not $setup) { Stop-Release "vpk made no Setup.exe for $arch" }
+    $named = Join-Path $out (Get-SetupName -Version $version -Arch $arch)
+    Move-Item $setup.FullName $named -Force
+    $verifyList.Add($named)
+    $assets[$arch] = @{ Url = "$site/windows/$(Split-Path $named -Leaf)"; Size = (Get-Item $named).Length }
+    Write-Ok "$(Split-Path $named -Leaf) ($([math]::Round((Get-Item $named).Length / 1MB, 1)) MB)"
+}
+
+# --- 4. Verify every signature --------------------------------------------------------
+if ($DryRun) { Write-Warn 'signatures not checked (dry run)' }
+else {
+    Write-Step "verifying $($verifyList.Count) signatures"
+    $results = foreach ($file in $verifyList) {
+        $log = & $signtool verify /pa /v $file 2>&1
+        $code = $LASTEXITCODE
+        $signer = ($log | Select-String 'Issued to: (.+)' | Select-Object -First 1).Matches.Groups[1].Value.Trim()
+        @{ File = $file; ExitCode = $code; Signer = $signer }
+    }
+    $bad = @(Get-UnsignedFiles $results)
+    if ($bad.Count -gt 0) { $bad | ForEach-Object { Write-Fail "not signed by MEEZER LLC: $_" }; Stop-Release "$($bad.Count) file(s) not signed by MEEZER LLC" }
+    Write-Ok "all $($verifyList.Count) signed by MEEZER LLC"
+    Add-Note "signatures: $($verifyList.Count) verified (MEEZER LLC)"
+}
+
+# --- 5. latest-windows.json -----------------------------------------------------------
+$latest = New-LatestJson -Version $version -PublishedAt ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) -Assets $assets
+Set-Content (Join-Path $out 'latest-windows.json') $latest
+Write-Ok 'latest-windows.json written'
+Get-ChildItem $out | ForEach-Object { Add-Note "file: $($_.Name) ($($_.Length) bytes)" }
+
+# --- 6. Hand-off -------------------------------------------------------------------
+if ($NoHandOff) { Write-Ok "stopping before the hand-off: files are in windows\release\$version\" }
+else {
+    Write-Step "creating the GitHub release windows-v$version"
+    $files = Get-ChildItem $out -File | ForEach-Object { $_.FullName }
+    gh release create "windows-v$version" @files --repo petethered/capture-sampleimages --target main `
+        --title "Capture for Windows $version" --notes $Notes *> (Join-Path $work 'gh.log')
+    if ($LASTEXITCODE -ne 0) { Stop-Release 'gh release create failed, see windows\artifacts\release\gh.log' }
+    Write-Ok "handed off: windows-v$version (the Mac session uploads it, windows/docs/API-CHANGES.md)"
+    Add-Note "handed off: GitHub release windows-v$version"
+}
+
+Add-Note "took: $([int]$sw.Elapsed.TotalSeconds)s"
+if ($DryRun) { Write-Summary 'OK (dry run: unsigned, not for release)' } elseif ($NoHandOff) { Write-Summary 'OK (not handed off)' } else { Write-Summary 'OK' }
