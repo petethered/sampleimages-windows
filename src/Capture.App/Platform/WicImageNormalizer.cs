@@ -100,8 +100,30 @@ public sealed class WicImageNormalizer : IImageNormalizer
         catch (Exception e) when (IsDecodeFailure(e)) { return null; }
     }
 
-    // --- Helpers -----------------------------------------------------------------------
+    /// <summary>
+    /// A PNG as a CF_DIBV5 body for apps that dont read PNG from the clipboard: 32 bpp BGRA,
+    /// bottom-up, BI_BITFIELDS with an alpha mask. Null if the PNG cant be read.
+    /// </summary>
+    public static byte[]? PngToDib(byte[] png)
+    {
+        if (Decode(png) is not var (frame, _)) return null;
+        var bgra = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+        int w = bgra.PixelWidth, h = bgra.PixelHeight, stride = w * 4;
+        var px = new byte[(long)stride * h];
+        bgra.CopyPixels(px, stride, 0);
+        using var ms = new MemoryStream(124 + px.Length);
+        using var bw = new BinaryWriter(ms);
+        bw.Write(124); bw.Write(w); bw.Write(h); bw.Write((short)1); bw.Write((short)32);
+        bw.Write(3); bw.Write(px.Length); bw.Write(2835); bw.Write(2835); bw.Write(0); bw.Write(0);
+        bw.Write(0x00FF0000); bw.Write(0x0000FF00); bw.Write(0x000000FF); bw.Write(unchecked((int)0xFF000000));
+        bw.Write(0x73524742);              // LCS_sRGB
+        bw.Write(new byte[36 + 12]);       // endpoints, gamma
+        bw.Write(4); bw.Write(0); bw.Write(0); bw.Write(0);
+        for (var row = h - 1; row >= 0; row--) bw.Write(px, row * stride, stride);
+        return ms.ToArray();
+    }
 
+    // --- Helpers ---
     enum Container { Png, Jpeg, Other }
 
     /// <summary>The first frame, decoded now and frozen, or null when the bytes aren't an image WIC reads.</summary>
