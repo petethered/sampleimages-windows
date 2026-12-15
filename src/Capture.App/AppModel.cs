@@ -37,6 +37,7 @@ public sealed partial class AppModel : ObservableObject
     readonly ISnipLauncher? snips;
     readonly SnipSession snip;
     readonly TimeProvider time;
+    readonly IRemoteImageFetcher fetcher;
     /// <summary>The app in front when the hotkey was pressed: the snip's context, not Snipping Tool's.</summary>
     FrontApp? snipFront;
     /// <summary>Pauses the clipboard again if a snip is cancelled while capture is paused.</summary>
@@ -51,8 +52,9 @@ public sealed partial class AppModel : ObservableObject
     /// <param name="realtime">Live updates from other devices; none when null.</param>
     public AppModel(AppSettings settings, ITokenStore tokens, ICaptureApi api, LocalStore store, UploadQueue queue, CaptureEngine engine,
         IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null, RealtimeClient? realtime = null,
-        IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, TimeProvider? time = null)
+        IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, TimeProvider? time = null, IRemoteImageFetcher? fetcher = null)
     {
+        this.fetcher = fetcher ?? new RemoteImageFetcher();
         this.realtime = realtime;
         this.hotkey = hotkey;
         this.snips = snips;
@@ -242,6 +244,24 @@ public sealed partial class AppModel : ObservableObject
         await cts.CancelAsync().ConfigureAwait(false);
         if (loop is not null) await loop.ConfigureAwait(false);
         cts.Dispose();
+    }
+
+    // --- Drops onto the flyout (BEHAVIOR.md §14) -------------------------------------------------
+
+    /// <summary>What was dropped on the flyout: read, downloaded and ingested off the UI thread; links copied together once uploaded.</summary>
+    public Task IngestDropAsync(IReadOnlyList<DropEntry> entries)
+    {
+        var front = context.Frontmost();
+        return Task.Run(async () =>
+        {
+            try
+            {
+                var (items, skipped) = DropReader.Items(entries);
+                var (images, moreSkipped, failed) = await DropLoader.LoadAsync(items, fetcher);
+                await engine.IngestDroppedAsync(images, skipped + moreSkipped, failed, front);
+            }
+            catch (Exception e) { Log.Error("drop failed: {E}", e); }
+        });
     }
 
     // --- Hotkey (BEHAVIOR.md §2.3) -----------------------------------------------------------

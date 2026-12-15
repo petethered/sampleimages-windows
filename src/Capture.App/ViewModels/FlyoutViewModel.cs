@@ -78,6 +78,9 @@ public sealed partial class FlyoutViewModel : ObservableObject
         if (e.PropertyName is nameof(AppModel.SignedIn) or nameof(AppModel.TrayState) or nameof(AppModel.Paused) or nameof(AppModel.HotkeyNotice)) Refresh();
     }
 
+    /// <summary>Images dropped on the flyout: uploaded, then their links copied together.</summary>
+    public Task DropAsync(IReadOnlyList<Capture.Core.Inputs.DropEntry> entries) => model.IngestDropAsync(entries);
+
     [RelayCommand]
     void OpenWebApp() => openUrl(AppSettings.WebBase.ToString());
 

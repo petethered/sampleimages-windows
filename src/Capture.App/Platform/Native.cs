@@ -5,6 +5,13 @@ namespace Capture.App.Platform;
 /// <summary>The Win32 calls the platform adapters make.</summary>
 internal static partial class Native
 {
+    // --- Mouse ---
+    [LibraryImport("user32.dll")]
+    internal static partial short GetAsyncKeyState(int virtualKey);
+
+    [LibraryImport("user32.dll")]
+    internal static partial int GetSystemMetrics(int index);
+
     // --- Hotkey ---
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

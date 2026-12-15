@@ -4,7 +4,7 @@
         xmlns:ui="clr-namespace:Capture.App.UI"
         xmlns:vm="clr-namespace:Capture.App.ViewModels"
         Title="Capture" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" SizeToContent="Height" Width="396"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" SizeToContent="Height" Width="396" AllowDrop="True"
         FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}" Foreground="{DynamicResource Text}"
         d:DataContext="{d:DesignInstance vm:FlyoutViewModel}"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -173,6 +173,7 @@
         <Border.Effect>
             <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.28" />
         </Border.Effect>
+        <Grid>
         <StackPanel>
             <!-- Header -->
             <DockPanel Margin="12,10,12,8">
@@ -253,5 +254,16 @@
                 </StackPanel>
             </DockPanel>
         </StackPanel>
+            <!-- Shown while something droppable hovers over the flyout. -->
+            <Border x:Name="DropOverlay" Visibility="Collapsed" CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource Surface}"
+                    BorderBrush="{StaticResource Accent}" BorderThickness="2" IsHitTestVisible="False">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{StaticResource Accent}" Text="&#xE898;" />
+                    <TextBlock HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="{StaticResource TitleSize}" FontWeight="SemiBold" Text="Drop here to upload" />
+                    <TextBlock HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="{StaticResource MetaSize}" Foreground="{DynamicResource TextSecondary}"
+                               Text="The links are copied once they're up." />
+                </StackPanel>
+            </Border>
+        </Grid>
     </Border>
 </Window>

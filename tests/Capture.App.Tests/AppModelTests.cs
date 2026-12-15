@@ -613,3 +613,31 @@ public class AppModelHotkeyTests
         await h.Model.StopAsync();
     }
 }
+
+public class AppModelDropTests
+{
+    [Fact]
+    public async Task DroppedImageFileUploadsAndCopiesItsLink()
+    {
+        using var h = await AppHarness.CreateAsync(token: "dev");
+        var path = Path.Combine(h.Root, "diagram.png");
+        File.WriteAllBytes(path, FixtureImages.Image("dropped"));
+        h.Model.Start();
+        await h.Model.IngestDropAsync([new DropEntry.File(path)]);
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Any(r => r.Status == CaptureStatus.Uploaded)));
+        var r = Assert.Single(h.Store.Records);
+        Assert.Equal(CaptureSource.Dropped, r.Source);
+        Assert.Equal("diagram.png", r.Meta.Filename);
+        Assert.True(await AppHarness.Eventually(() => h.Hud.Contains("✓ Link copied")));
+        Assert.Equal(FixtureImages.Image("dropped"), File.ReadAllBytes(path));
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task DropOfNothingUsableSaysOnlyImages()
+    {
+        using var h = await AppHarness.CreateAsync(token: "dev");
+        await h.Model.IngestDropAsync([new DropEntry.Address("hello")]);
+        Assert.Contains(Capture.Core.HudMessages.OnlyImages, h.Hud);
+    }
+}

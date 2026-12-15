@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Capture.App.Platform;
 using Capture.App.ViewModels;
 
@@ -16,6 +17,8 @@ public partial class Flyout : Window
     const int Gap = 8;
     readonly FlyoutViewModel model;
     DateTime hiddenAt;
+    /// <summary>Watches the mouse button after focus moved away mid-click: a drag may be on its way here.</summary>
+    DispatcherTimer? buttonWatch;
     Monitors.Point anchor;
 
     public Flyout(FlyoutViewModel model)
@@ -23,7 +26,11 @@ public partial class Flyout : Window
         InitializeComponent();
         this.model = model;
         DataContext = model;
-        Deactivated += (_, _) => { hiddenAt = DateTime.UtcNow; Hide(); };
+        Deactivated += (_, _) => OnDeactivated();
+        DragEnter += OnDragOver;
+        DragOver += OnDragOver;
+        DragLeave += (_, _) => DropOverlay.Visibility = Visibility.Collapsed;
+        Drop += OnDrop;
         PreviewKeyDown += OnKey;
         // Content can change while open (a new capture): keep it inside the work area.
         SizeChanged += (_, _) => { if (IsVisible) Place(); };
@@ -90,6 +97,61 @@ public partial class Flyout : Window
                 e.Handled = true;
                 break;
         }
+    }
+
+    // --- Drops (BEHAVIOR.md §14) -----------------------------------------------------------------
+
+    /// <summary>
+    /// Dragging a file out of Explorer starts with a click there, which takes focus from the flyout.
+    /// While that mouse button is held the flyout stays (it's topmost), so the drag can land on it;
+    /// once the button is let go anywhere else, it closes as usual.
+    /// </summary>
+    void OnDeactivated()
+    {
+        if (!ButtonDown())
+        {
+            HideNow();
+            return;
+        }
+        buttonWatch ??= new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Normal, (_, _) =>
+        {
+            if (ButtonDown()) return;
+            buttonWatch!.Stop();
+            if (!IsActive) HideNow();
+        }, Dispatcher);
+        buttonWatch.Start();
+    }
+
+    /// <summary>The primary button, which is the right one when the user swapped them.</summary>
+    static bool ButtonDown() => (Native.GetAsyncKeyState(Native.GetSystemMetrics(23) != 0 ? 0x02 : 0x01) & 0x8000) != 0;
+
+    void HideNow()
+    {
+        buttonWatch?.Stop();
+        DropOverlay.Visibility = Visibility.Collapsed;
+        hiddenAt = DateTime.UtcNow;
+        Hide();
+    }
+
+    /// <summary>Copy or link, never move: the source keeps its file.</summary>
+    void OnDragOver(object sender, DragEventArgs e)
+    {
+        var ok = DropDataReader.MightAccept(e.Data);
+        e.Effects = !ok ? DragDropEffects.None
+            : e.AllowedEffects.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy
+            : e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : DragDropEffects.None;
+        DropOverlay.Visibility = e.Effects == DragDropEffects.None ? Visibility.Collapsed : Visibility.Visible;
+        e.Handled = true;
+    }
+
+    void OnDrop(object sender, DragEventArgs e)
+    {
+        // Read now: a browser's data is only there during the drop.
+        var entries = DropDataReader.Read(e.Data);
+        e.Effects = e.AllowedEffects.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy : DragDropEffects.Link;
+        e.Handled = true;
+        HideNow();
+        _ = model.DropAsync(entries);
     }
 
     void OnNoticeAction(object sender, RoutedEventArgs e)
