@@ -105,6 +105,10 @@ public class FlyoutViewModelTests
         Assert.Equal("Failed", failed.StatusText);
         Assert.Equal("Too large to upload (25 MB limit).", failed.FailureText);
         Assert.True(failed.CanRetry);
+        Assert.Equal("Too large to upload (25 MB limit).", failed.RowStatus);
+        Assert.Equal(StatusTone.Problem, failed.RowTone);
+        Assert.Equal("Uploaded", Item(CaptureStatus.Uploaded).RowStatus);
+        Assert.Equal(StatusTone.Ok, Item(CaptureStatus.Uploaded).RowTone);
         var held = Item(new CaptureStatus.Held("Verify your email to upload"));
         Assert.Equal("Waiting", held.StatusText);
         Assert.Equal("Verify your email to upload", held.FailureText);

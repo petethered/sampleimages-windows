@@ -101,7 +101,7 @@ public partial class App : Application
 
     void OpenFlyout() => flyout?.Toggle();
 
-    /// <summary>Opening Capture again (Start menu, a shortcut) shows the running copys flyout.</summary>
+    /// <summary>Opening Capture again (Start menu, a shortcut) shows the running copy's flyout.</summary>
     void ListenForSecondLaunch()
     {
         openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal);
@@ -115,7 +115,7 @@ public partial class App : Application
     static void OpenUrl(string url)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception ex) { Log.Warn("couldnt open the browser: {E}", ex); }
+        catch (System.ComponentModel.Win32Exception ex) { Log.Warn("couldn't open the browser: {E}", ex); }
     }
 
     void OpenSettings()
@@ -128,7 +128,7 @@ public partial class App : Application
     static void OpenFolder(string path)
     {
         try { System.Diagnostics.Process.Start("explorer.exe", $"\"{path}\"")?.Dispose(); }
-        catch (System.ComponentModel.Win32Exception ex) { Log.Warn("couldnt open File Explorer: {E}", ex); }
+        catch (System.ComponentModel.Win32Exception ex) { Log.Warn("couldn't open File Explorer: {E}", ex); }
     }
 
     /// <summary>Runs a state change on the UI thread.</summary>

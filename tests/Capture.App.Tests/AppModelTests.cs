@@ -252,6 +252,42 @@ public class AppModelTests
         Assert.Equal(2, calls);   // verified now: not stale any more
     }
 
+    /// <summary>A UI thread that is busy (blocked in OnExit): nothing posted to it ever runs.</summary>
+    sealed class StuckContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) { }
+        public override void Send(SendOrPostCallback d, object? state) { }
+    }
+
+    [Fact]
+    public async Task StopDoesNotNeedTheUiThread()
+    {
+        using var h = await AppHarness.CreateAsync(token: "t");
+        var stopped = await Task.Run(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new StuckContext());
+            h.Model.Start();
+            Thread.Sleep(100);
+            return h.Model.StopAsync().Wait(TimeSpan.FromSeconds(2));
+        });
+        Assert.True(stopped);
+    }
+
+    [Fact]
+    public async Task ClipboardCapturesDoNotRunOnTheUiThread()
+    {
+        using var h = await AppHarness.CreateAsync(token: "t");
+        var ui = new StuckContext();
+        await Task.Run(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(ui);
+            h.Model.Start();
+            h.Clipboard.Copy(new CopiedImage(FixtureImages.Image("bg"), null, false));
+        });
+        Assert.True(await Eventually(() => h.Store.Records.Count == 1));
+        await h.Model.StopAsync();
+    }
+
     public static TheoryData<bool, bool, CaptureStatus[], TrayState> TrayCases => new()
     {
         { true, true, [CaptureStatus.Queued], TrayState.Paused },

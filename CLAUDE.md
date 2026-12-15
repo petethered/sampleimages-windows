@@ -17,7 +17,7 @@ Background: the root `CLAUDE.md`, the design spec `docs/specs/2026-12-14-capture
 
 ## Status
 
-Phase 0–1 plan approved on 2026-12-14: `docs/plans/2026-12-14-capture-windows.md`. Its progress ledger is in `.superpowers/sdd/2026-12-14-capture-windows/progress.md` (git-ignored); `git log` is the record.
+Phases 0–1 are built (2026-12-14): `docs/plans/2026-12-14-capture-windows.md`, all 20 tasks, verified live with test@example.com. The progress ledger with every ruling is `.superpowers/sdd/2026-12-14-capture-windows/progress.md` (git-ignored); `git log` is the record. Next: the manual checks that need a person (Snipping Tool, Win+PrtScn, offline, sleep, Task Manager), then the Phase 2 plan.
 
 ## Decisions (confirmed with Pete, 2026-12-14)
 
@@ -67,7 +67,7 @@ windows/
   docs/
 ```
 
-Keep `Capture.Core` free of Windows APIs. Each OS-bound piece goes behind an interface in Core (`IClipboard`, `IScreenshotFolder`, `IOcr`, `ITokenStore`, `IClock`…) and is implemented in App. That mirrors the Mac's CaptureCore/Capture split, so Core's tests are ports of the Swift tests.
+Keep `Capture.Core` free of Windows APIs. Each OS-bound piece goes behind an interface in Core (`IClipboardSource`, `IClipboardWriter`, `IScreenshotFolder`, `IContextReader`, `IImageNormalizer`, `IImageAnalyzer`, `ITokenStore`, `ILoginItem`; time is .NET's `TimeProvider`) and is implemented in App. That mirrors the Mac's CaptureCore/Capture split, so Core's tests are ports of the Swift tests.
 
 ## Commands (from the repo root, PowerShell 7)
 
@@ -130,7 +130,7 @@ From the feasibility report; check them on the real machine.
 
 ## Where data lives
 
-- Captures, thumbnails and the upload queue: `%LOCALAPPDATA%\Capture\` (`records.json`, `images\`, `thumbs\`), the newest 50. Use the same JSON shape as the Mac's `records.json` (BEHAVIOR.md).
+- Captures, thumbnails and the upload queue: `%LOCALAPPDATA%\Capture\`. **Phase 5:** Velopack installs to `%LOCALAPPDATA%\<packId>\` and deletes it on uninstall, so the packId must not be `Capture` (use `com.meezer.capturesampleimages`) (`records.json`, `images\`, `thumbs\`), the newest 50. Use the same JSON shape as the Mac's `records.json` (BEHAVIOR.md).
 - Settings: `%LOCALAPPDATA%\Capture\settings.json`.
 - Device token: Credential Manager, target `com.meezer.capturesampleimages`, user `deviceToken`.
 - Logs: `%LOCALAPPDATA%\Capture\logs\`, redacted, rolled daily, 7 days kept.

@@ -55,8 +55,8 @@ public sealed class TrayIcon : IDisposable
         Fonts.SystemFontFamilies.Any(f => f.Source == "Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
 
     /// <summary>
-    /// The icon image: the states glyph, black on a light taskbar, white on a dark one. Drawn with
-    /// WPF (H.NotifyIcons generated icons came out blank), 32 px, which Windows scales per DPI.
+    /// The icon image: the state's glyph, black on a light taskbar, white on a dark one. Drawn with
+    /// WPF (H.NotifyIcon's generated icons came out blank), 32 px, which Windows scales per DPI.
     /// </summary>
     public static System.Drawing.Icon IconFor(TrayState state, bool lightTaskbar)
     {

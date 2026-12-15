@@ -423,6 +423,42 @@ public class CaptureEngineTests
     }
 
     [Fact]
+    public async Task CopyFailureSaysSo()
+    {
+        using var h = await EngineHarness.CreateAsync();
+        var r = await h.UploadedRecordAsync(TimeSpan.FromMinutes(1), Samples.Remote());
+        h.Writer.Fail = true;
+        await h.Engine.CopyUrlAsync(r.Id);
+        Assert.Equal(HudMessages.CopyFailed, h.LastHud);
+        await h.Engine.CopyImageAsync(r.Id);
+        Assert.Equal(HudMessages.CopyFailed, h.LastHud);
+        Assert.DoesNotContain(HudMessages.LinkCopied, h.Hud);
+    }
+
+    [Fact]
+    public async Task FolderCopyOfAClipboardCaptureMakesItAScreenshot()
+    {
+        // Win+PrtScn puts the shot on the clipboard and, a second later, in the Screenshots folder.
+        using var h = await EngineHarness.CreateAsync();
+        await h.Engine.IngestAsync(FixtureImages.Image("prtscn", "png"), CaptureSource.Clipboard, null, null);
+        await h.Engine.IngestAsync(FixtureImages.Image("prtscn", "file"), CaptureSource.Folder, null, "Screenshot (3).png");
+        var r = Assert.Single(h.Engine.Records);
+        Assert.Equal(CaptureKind.Screenshot, r.Kind);
+        Assert.Equal(CaptureKind.Screenshot, r.Meta.Kind);
+        Assert.Equal("Screenshot (3).png", r.Meta.Filename);
+    }
+
+    [Fact]
+    public async Task FolderCopyAfterUploadChangesNothing()
+    {
+        using var h = await EngineHarness.CreateAsync();
+        await h.Engine.IngestAsync(FixtureImages.Image("late", "png"), CaptureSource.Clipboard, null, null);
+        await h.UploadAsync();
+        await h.Engine.IngestAsync(FixtureImages.Image("late", "file"), CaptureSource.Folder, null, "Screenshot (4).png");
+        Assert.Equal(CaptureKind.Clipboard, h.Engine.Records[0].Kind);
+    }
+
+    [Fact]
     public void HudStringsMatchTheMac()
     {
         Assert.Equal("✓ 3 links copied", HudMessages.LinksCopied(3));

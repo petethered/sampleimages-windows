@@ -177,6 +177,7 @@ public sealed class FolderWatcherTests : IDisposable
 
 public class ScreenshotSettingsTests
 {
+    [Fact] public void PetesMac() => Assert.Skip("mac only: reads macOS screencapture defaults");
     [Fact] public void ClipboardTargetDoesNotWatch() => Assert.Skip("mac only: macOS screenshot settings");
     [Fact] public void AllSaveShortcutsOffDoesNotWatch() => Assert.Skip("mac only: macOS screenshot settings");
     [Fact] public void DefaultLocationIsDesktop() => Assert.Skip("mac only: macOS screenshot settings");

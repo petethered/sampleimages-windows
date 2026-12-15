@@ -33,7 +33,7 @@ public partial class Flyout : Window
     public void Toggle()
     {
         if (IsVisible) { Hide(); return; }
-        // A click on the tray icon while open first deactivates (hides) the flyout: dont reopen it.
+        // A click on the tray icon while open first deactivates (hides) the flyout: don't reopen it.
         if (DateTime.UtcNow - hiddenAt < TimeSpan.FromMilliseconds(300)) return;
         model.Query = "";
         model.Refresh();

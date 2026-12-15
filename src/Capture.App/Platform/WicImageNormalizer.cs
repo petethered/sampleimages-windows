@@ -101,8 +101,8 @@ public sealed class WicImageNormalizer : IImageNormalizer
     }
 
     /// <summary>
-    /// A PNG as a CF_DIBV5 body for apps that dont read PNG from the clipboard: 32 bpp BGRA,
-    /// bottom-up, BI_BITFIELDS with an alpha mask. Null if the PNG cant be read.
+    /// A PNG as a CF_DIBV5 body for apps that don't read PNG from the clipboard: 32 bpp BGRA,
+    /// bottom-up, BI_BITFIELDS with an alpha mask. Null if the PNG can't be read.
     /// </summary>
     public static byte[]? PngToDib(byte[] png)
     {

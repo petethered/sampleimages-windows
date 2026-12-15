@@ -184,8 +184,10 @@ public sealed class FakeWriter : Capture.Core.Clipboard.IClipboardWriter
 {
     public string? Text { get; private set; }
     public byte[]? Png { get; private set; }
-    public void WriteText(string text) { Text = text; Png = null; }
-    public void WritePng(byte[] png) { Png = png; Text = null; }
+    /// <summary>Another app holds the clipboard: writes fail.</summary>
+    public bool Fail { get; set; }
+    public bool WriteText(string text) { if (Fail) return false; Text = text; Png = null; return true; }
+    public bool WritePng(byte[] png) { if (Fail) return false; Png = png; Text = null; return true; }
     /// <summary>Something the user copied in another app.</summary>
     public void UserCopied(string text) => Text = text;
 }

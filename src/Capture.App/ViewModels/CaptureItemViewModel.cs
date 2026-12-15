@@ -69,6 +69,10 @@ public sealed partial class CaptureItemViewModel : ObservableObject
         _ => null,
     };
 
+    /// <summary>An earlier row's second line: the reason when there is one (in red), otherwise the status.</summary>
+    public string RowStatus => FailureText ?? StatusText;
+    public StatusTone RowTone => FailureText is null ? Tone : StatusTone.Problem;
+
     public bool CanRetry => record.Status is CaptureStatus.Failed;
     public bool LinksEnabled => record.Status == CaptureStatus.Uploaded;
 

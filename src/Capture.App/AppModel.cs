@@ -84,11 +84,13 @@ public sealed partial class AppModel : ObservableObject
         clipboard.ImageCopied += OnImageCopied;
         folder.FileAppeared += OnFileAppeared;
         folder.Apply(settings.FolderWatch);
-        loop = queue.RunAsync(async r =>
+        // Off the UI thread: uploads read files and save the store, and quitting must not wait on the UI.
+        var token = running.Token;
+        loop = Task.Run(() => queue.RunAsync(async r =>
         {
             await engine.RecordDidChangeAsync(r);
             await AfterRecordChangeAsync(r);
-        }, running.Token);
+        }, token));
         if (SignedIn) _ = LoadAccountAsync();
     }
 
@@ -97,13 +99,20 @@ public sealed partial class AppModel : ObservableObject
         if (running is null) return;
         clipboard.ImageCopied -= OnImageCopied;
         folder.FileAppeared -= OnFileAppeared;
-        await running.CancelAsync();
-        if (loop is not null) await loop;
+        await running.CancelAsync().ConfigureAwait(false);
+        if (loop is not null) await loop.ConfigureAwait(false);
         running = null;
     }
 
     void OnImageCopied(CopiedImage image) =>
-        _ = engine.IngestAsync(image.Data, CaptureSource.Clipboard, image.App, null, image.MarkedScreenshot);
+        _ = Task.Run(() => IngestAsync(image.Data, CaptureSource.Clipboard, image.App, null, image.MarkedScreenshot));
+
+    /// <summary>Ingests off the UI thread, and logs a failure rather than losing it in a forgotten task.</summary>
+    async Task IngestAsync(byte[] data, CaptureSource source, FrontApp? app, string? filename, bool marked = false)
+    {
+        try { await engine.IngestAsync(data, source, app, filename, marked); }
+        catch (Exception e) { Log.Error("capture failed: {E}", e); }
+    }
 
     void OnFileAppeared(string path)
     {
@@ -124,7 +133,7 @@ public sealed partial class AppModel : ObservableObject
                 Log.Warn("Screenshots folder file unreadable: {E}", e);
                 return;
             }
-            await engine.IngestAsync(data, CaptureSource.Folder, front, Path.GetFileName(path));
+            await IngestAsync(data, CaptureSource.Folder, front, Path.GetFileName(path));
         });
     }
 

@@ -132,6 +132,18 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task MalformedIdStartsEmptyAndKeepsTheFile()
+    {
+        var store = await LocalStore.OpenAsync(root);
+        await store.AddAsync(Fixtures.Record(), [], []);
+        var path = Path.Combine(root, "records.json");
+        var json = File.ReadAllText(path);
+        File.WriteAllText(path, System.Text.RegularExpressions.Regex.Replace(json, "\"id\":\"[^\"]+\"", "\"id\":\"not-a-guid\""));
+        Assert.Empty((await LocalStore.OpenAsync(root)).Records);
+        Assert.True(File.Exists(path + ".bad"));
+    }
+
+    [Fact]
     public async Task CorruptRecordsFileStartsEmptyAndKeepsTheFile()
     {
         File.WriteAllText(Path.Combine(root, "records.json"), "{not json");

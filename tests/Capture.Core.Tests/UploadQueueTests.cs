@@ -191,6 +191,18 @@ public sealed class UploadQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task StoreWriteFailureDoesNotStopTheQueue()
+    {
+        var (store, _) = await StoreWithQueued(1);
+        var records = Path.Combine(root, "records.json");
+        File.SetAttributes(records, FileAttributes.ReadOnly);   // as when antivirus holds it
+        try { await Queue(store, new FakeApi()).DrainAsync(NoChange); }
+        finally { File.SetAttributes(records, FileAttributes.Normal); }
+        await Queue(store, new FakeApi()).DrainAsync(NoChange);
+        Assert.Equal(CaptureStatus.Uploaded, store.Records[0].Status);
+    }
+
+    [Fact]
     public async Task MissingImageFileFails()
     {
         var store = await LocalStore.OpenAsync(root);

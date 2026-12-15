@@ -36,8 +36,6 @@ public class CaptureContextTests
         Assert.Equal("a title", app.WindowTitle);
     }
 
-    [Fact] public void Run() => Assert.Skip("mac only: AppleScript runner");
-    [Fact] public void Provider() => Assert.Skip("mac only: AppleScript provider");
     [Fact] public void SafariScript() => Assert.Skip("mac only: AppleScript");
     [Fact] public void ChromeScript() => Assert.Skip("mac only: AppleScript");
     [Fact] public void UnknownBrowserNil() => Assert.Skip("phase 2: browser address");

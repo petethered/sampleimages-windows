@@ -112,7 +112,17 @@ public sealed class UploadQueue
         while (!signedOut && !ct.IsCancellationRequested
                && store.Records.LastOrDefault(r => r.Status == CaptureStatus.Queued) is { } next)
         {
-            if (!await UploadAsync(next, onChange, ct)) return;
+            try
+            {
+                if (!await UploadAsync(next, onChange, ct)) return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // records.json couldn't be saved (antivirus or the indexer holding it). Stop this pass;
+                // the next kick, or the 5-minute tick, tries again. The loop itself must never die.
+                Log.Error("upload pass stopped, the store couldn't be saved: {E}", e);
+                return;
+            }
         }
     }
 

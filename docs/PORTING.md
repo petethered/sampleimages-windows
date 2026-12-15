@@ -9,7 +9,7 @@ About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` a
 | Swift (mac/Sources/CaptureCore/) | C# (windows/src/Capture.Core/) | Tests (mac/Tests/CaptureCoreTests/ → tests/Capture.Core.Tests/) |
 |---|---|---|
 | `API/APIClient.swift` | `Api/ApiClient.cs` (on `HttpClient`, with an injectable `HttpMessageHandler`) | `APIClientTests` |
-| `API/APIModels.swift` | `Api/Models.cs` (System.Text.Json, camelCase, source-generated context) | (inside `APIClientTests`) |
+| `API/APIModels.swift` | `Api/ApiModels.cs` (System.Text.Json, camelCase, source-generated context) | (inside `APIClientTests`) |
 | `API/Multipart.swift` | `Api/Multipart.cs`: use `MultipartFormDataContent`; keep the field names and order | `MultipartTests` |
 | `Store/CaptureRecord.swift` | `Store/CaptureRecord.cs` | (inside `LocalStoreTests`) |
 | `Store/LocalStore.swift` | `Store/LocalStore.cs` (`records.json`, the newest 50, atomic writes: temp + `File.Move` overwrite) | `LocalStoreTests` |
@@ -38,7 +38,7 @@ About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` a
 | `Inputs/InteractiveCapture.swift` | `Platform/SnipLauncher.cs`: `Process.Start("ms-screenclip:")` with UseShellExecute | `IInteractiveCapture` | `InteractiveCaptureTests` (the state machine part) |
 | `Hotkey/GlobalHotkey.swift` | `Platform/GlobalHotkey.cs`: `RegisterHotKey` on the hidden HWND | `IGlobalHotkey` | |
 | `Image/ImageAnalyzer.swift` (Vision OCR) | `Platform/WindowsOcr.cs`: `OcrEngine.TryCreateFromUserProfileLanguages`, with tiles for tall images | `IImageAnalyzer` | `ImageAnalyzerTests`: keep the text-joining rules, skip the Vision-only ones |
-| `Image/ImageNormalizer.swift` | `Platform/ImageNormalizer.cs`: WIC decode, fix DIB alpha, PNG encode, pixel hash over BGRA32 | `IImageNormalizer` | `ImageNormalizerTests`; the hash only has to match within one client |
+| `Image/ImageNormalizer.swift` | `Platform/WicImageNormalizer.cs`: WIC decode, fix DIB alpha, PNG encode, pixel hash over BGRA32 | `IImageNormalizer` | `ImageNormalizerTests`; the hash only has to match within one client |
 | `Inputs/CaptureContext.swift` | `Platform/ContextReader.cs`: `GetForegroundWindow`, `GetWindowText`, process → product name; UI Automation for the browser address (timeout 300 ms **(tune)**) | `IContextReader` | `CaptureContextTests` |
 | `Auth/TokenStore.swift` | `Platform/CredentialTokenStore.cs`: `CredWrite`/`CredRead`, target `com.meezer.capturesampleimages` | `ITokenStore` | `TokenStoreTests` |
 | `Capture/HUD.swift` | `UI/Hud.xaml`: `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, fades out | — | |

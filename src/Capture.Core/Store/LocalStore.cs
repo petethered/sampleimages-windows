@@ -38,11 +38,12 @@ public sealed class LocalStore
                 await using var stream = File.OpenRead(path);
                 loaded = await JsonSerializer.DeserializeAsync(stream, StoreJson.Default.ListCaptureRecord) ?? [];
             }
-            catch (JsonException e)
+            catch (Exception e) when (e is JsonException or FormatException or ArgumentException or InvalidOperationException)
             {
                 // Keep the unreadable file for a look later, and start empty rather than fail to launch.
                 Log.Error("records.json unreadable, kept as records.json.bad: {E}", e);
-                File.Move(path, path + ".bad", overwrite: true);
+                try { File.Move(path, path + ".bad", overwrite: true); }
+                catch (IOException moveError) { Log.Error("records.json.bad not written: {E}", moveError); }
             }
         }
         // An upload cut off by a quit or crash starts again.

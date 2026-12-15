@@ -102,6 +102,8 @@
             <DataTemplate x:Key="Row" DataType="{x:Type vm:CaptureItemViewModel}">
                 <DockPanel Height="{StaticResource RowHeight}" Margin="12,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource TextButton}" Content="Retry" Foreground="{StaticResource Accent}" VerticalAlignment="Center"
+                                Command="{Binding RetryCommand}" Visibility="{Binding CanRetry, Converter={StaticResource BoolVisible}}" />
                         <Button Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="Copy for AI paste" AutomationProperties.Name="Copy for AI paste"
                                 IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyAiPasteCommand}">
                             <TextBlock FontFamily="{StaticResource UiFont}">
@@ -156,8 +158,7 @@
                                 <TextBlock FontSize="{StaticResource MetaSize}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding RelativeTime, Mode=OneWay}" />
                                     <Run Text="·" />
-                                    <Run Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding StatusText, Mode=OneWay}" />
-                                    <Run Foreground="{DynamicResource Problem}" Text="{Binding FailureText, Mode=OneWay}" />
+                                    <Run Foreground="{Binding RowTone, Converter={StaticResource ToneBrush}}" Text="{Binding RowStatus, Mode=OneWay}" />
                                 </TextBlock>
                             </StackPanel>
                         </DockPanel>

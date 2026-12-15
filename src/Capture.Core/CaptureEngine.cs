@@ -79,6 +79,7 @@ public sealed class CaptureEngine
         if (store.FindByPixelHash(normalized.PixelHash) is { } existing)
         {
             if (source == CaptureSource.Hotkey) await CopyExistingForHotkeyAsync(existing);
+            if (source == CaptureSource.Folder) await MarkAsScreenshotAsync(existing, filename);
             return existing.Id;
         }
         lock (gate)
@@ -119,6 +120,19 @@ public sealed class CaptureEngine
         {
             lock (gate) inFlight.Remove(normalized.PixelHash);
         }
+    }
+
+    /// <summary>
+    /// The same pixels arrived as a Screenshots-folder file, so it was a screenshot: Win+PrtScn copies to
+    /// the clipboard first, then saves the file. Only while it's still queued, before its meta is sent.
+    /// </summary>
+    async Task MarkAsScreenshotAsync(CaptureRecord existing, string? filename)
+    {
+        if (existing.Kind == CaptureKind.Screenshot || existing.Status != CaptureStatus.Queued) return;
+        var changed = await store.UpdateAsync(existing.Id, r => r.Status == CaptureStatus.Queued
+            ? r with { Kind = CaptureKind.Screenshot, Meta = r.Meta with { Kind = CaptureKind.Screenshot, Filename = r.Meta.Filename ?? filename } }
+            : r);
+        if (changed is not null) RecordsChanged?.Invoke();
     }
 
     /// <summary>Tells the user at once when a hotkey link can't arrive, and checks back when the 60 s close.</summary>
@@ -209,8 +223,7 @@ public sealed class CaptureEngine
             Log.Warn("copy image failed: {E}", e);
             return;
         }
-        writer.WritePng(png);
-        Announce(HudMessages.ImageCopied);
+        Announce(writer.WritePng(png) ? HudMessages.ImageCopied : HudMessages.CopyFailed);
     }
 
     public Task CopyUrlAsync(Guid id) => CopyAsync(HotkeyCopies.DefaultLink, id);
@@ -239,8 +252,7 @@ public sealed class CaptureEngine
                 Announce(Message(e, HudMessages.ShareFailed));
                 return;
             }
-            writer.WriteText(remote.ShareUrl);
-            Announce(HudMessages.ShareCopied);
+            Announce(writer.WriteText(remote.ShareUrl) ? HudMessages.ShareCopied : HudMessages.CopyFailed);
             return;
         }
         try
@@ -255,13 +267,12 @@ public sealed class CaptureEngine
         }
         if (kind == HotkeyCopies.AiPaste)
         {
-            writer.WriteText(AiPasteFormatter.Format(record.Meta, record.Kind, record.CreatedAt, remote.Url, TimeZoneInfo.Local));
-            Announce(HudMessages.AiCopied);
+            var text = AiPasteFormatter.Format(record.Meta, record.Kind, record.CreatedAt, remote.Url, TimeZoneInfo.Local);
+            Announce(writer.WriteText(text) ? HudMessages.AiCopied : HudMessages.CopyFailed);
         }
         else
         {
-            writer.WriteText(remote.Url);
-            Announce(HudMessages.LinkCopied);
+            Announce(writer.WriteText(remote.Url) ? HudMessages.LinkCopied : HudMessages.CopyFailed);
         }
     }
 
