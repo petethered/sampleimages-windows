@@ -47,6 +47,10 @@ public sealed class CaptureEngine
     /// <summary>publicIds being fetched from elsewhere right now.</summary>
     readonly HashSet<string> fetchingRemote = [];
     readonly SemaphoreSlim downloads = new(2);
+    /// <summary>Images dropped together: their links are copied together once all have uploaded.</summary>
+    sealed record DropBatch(List<Guid> Ids, DateTimeOffset Deadline);
+    readonly Dictionary<Guid, DropBatch> dropBatches = [];
+    readonly List<ITimer> dropTimers = [];
 
     /// <summary>
     /// How long a capture.created from elsewhere waits before it's fetched: this device's own
@@ -91,7 +95,9 @@ public sealed class CaptureEngine
     /// bytes aren't a usable image or the same image is being ingested right now.
     /// </summary>
     /// <param name="markedScreenshot">The image is a screenshot by its source (Snipping Tool owned the clipboard).</param>
-    public async Task<Guid?> IngestAsync(byte[] data, CaptureSource source, FrontApp? frontmost, string? filename, bool markedScreenshot = false)
+    /// <param name="sourceUrl">A dropped browser image's own address: it overrides the page address as the url context.</param>
+    public async Task<Guid?> IngestAsync(byte[] data, CaptureSource source, FrontApp? frontmost, string? filename, bool markedScreenshot = false,
+        string? sourceUrl = null)
     {
         var now = time.GetUtcNow();
         // Read the context first, while the page that was copied from is most likely still in front;
@@ -141,7 +147,7 @@ public sealed class CaptureEngine
                 ? CaptureKind.Screenshot : CaptureKind.Clipboard;
             var id = Guid.NewGuid();
             var name = id.ToString().ToUpperInvariant();
-            var meta = new CaptureMeta(kind, now.ToUnixTimeSeconds(), ctx.App, ctx.Window, ctx.Url, analysis.Ocr, analysis.Tags, filename).Truncated();
+            var meta = new CaptureMeta(kind, now.ToUnixTimeSeconds(), ctx.App, ctx.Window, sourceUrl ?? ctx.Url, analysis.Ocr, analysis.Tags, filename).Truncated();
             var record = new CaptureRecord(id, now, kind, source, meta, normalized.PixelHash, $"{name}.{normalized.Ext}", $"{name}.jpg",
                 normalized.Mime, CaptureStatus.Queued,
                 CopyUrlWhenUploadedBy: source == CaptureSource.Hotkey ? now + HotkeyCopyWindow : null);
@@ -230,6 +236,7 @@ public sealed class CaptureEngine
     public async Task RecordDidChangeAsync(CaptureRecord record)
     {
         RecordsChanged?.Invoke();
+        await SettleDropBatchesAsync();
         if (record.Status == CaptureStatus.Uploaded && record.Remote is { } uploaded) await DropRemoteCopiesAsync(uploaded.PublicId, record.Id);
         if (record.CopyUrlWhenUploadedBy is not { } deadline) return;
         switch (record.Status)
@@ -358,6 +365,111 @@ public sealed class CaptureEngine
         { Kind: ApiErrorKind.Rejected, Status: 404 } => HudMessages.DeletedOnWeb,
         _ => fallback,
     };
+
+    // --- Dropped images (BEHAVIOR.md §14.3) -----------------------------------------------------
+
+    /// <summary>
+    /// Images dropped on the flyout. Each becomes a capture; once all have uploaded, their links are
+    /// copied together, one per line in drop order, if that happens within the same 60 s as the
+    /// hotkey. Images already captured count as uploaded straight away.
+    /// </summary>
+    public async Task IngestDroppedAsync(IReadOnlyList<DroppedImage> images, int skipped, int failedDownloads, FrontApp? frontmost)
+    {
+        var ids = new List<Guid>();
+        foreach (var image in images)
+            if (await IngestAsync(image.Data, CaptureSource.Dropped, frontmost, image.Filename, sourceUrl: image.SourceUrl) is { } id && !ids.Contains(id))
+                ids.Add(id);
+        if (ids.Count == 0)
+        {
+            Announce(failedDownloads > 0 ? HudMessages.DownloadFailed : HudMessages.OnlyImages);
+            return;
+        }
+        if (!SignedIn || queue.SignedOut)
+        {
+            Announce(HudMessages.SignInForLink);
+            return;
+        }
+        var batchId = Guid.NewGuid();
+        lock (gate)
+        {
+            dropBatches[batchId] = new DropBatch(ids, time.GetUtcNow() + HotkeyCopyWindow);
+            dropTimers.Add(time.CreateTimer(_ => ExpireDropBatches(), null, HotkeyCopyWindow + TimeSpan.FromMilliseconds(1), Timeout.InfiniteTimeSpan));
+        }
+        await SettleDropBatchesAsync();
+        bool waiting;
+        lock (gate) waiting = dropBatches.ContainsKey(batchId);
+        if (waiting) Announce(ids.Count == 1 ? HudMessages.DropUploading : HudMessages.DropUploadingSeveral);
+    }
+
+    /// <summary>Batches whose 60 s are up stop waiting: their links stay in the flyout.</summary>
+    internal void ExpireDropBatches()
+    {
+        var now = time.GetUtcNow();
+        int expired;
+        lock (gate)
+        {
+            var due = dropBatches.Where(b => b.Value.Deadline < now).Select(b => b.Key).ToList();
+            foreach (var id in due) dropBatches.Remove(id);
+            expired = due.Count;
+        }
+        if (expired > 0) Announce(HudMessages.LinksReady);
+    }
+
+    /// <summary>
+    /// Copies the links of every batch whose images have all uploaded; drops failed images from
+    /// their batch, and whole batches that wait on email verification.
+    /// </summary>
+    async Task SettleDropBatchesAsync()
+    {
+        List<(Guid Id, DropBatch Batch)> batches;
+        lock (gate) batches = [.. dropBatches.Select(b => (b.Key, b.Value))];
+        foreach (var (batchId, batch) in batches)
+        {
+            var remaining = new List<CaptureRecord>();
+            bool failed = false, held = false;
+            foreach (var id in batch.Ids)
+            {
+                if (store.Find(id) is not { } record) continue;
+                if (record.Status is CaptureStatus.Failed) failed = true;
+                else if (record.Status is CaptureStatus.Held) held = true;
+                else remaining.Add(record);
+            }
+            lock (gate)
+            {
+                // Another settle may have acted on this batch meanwhile.
+                if (!dropBatches.ContainsKey(batchId)) continue;
+                if (held || remaining.Count == 0 || remaining.All(r => r.Status == CaptureStatus.Uploaded)) dropBatches.Remove(batchId);
+                else dropBatches[batchId] = batch with { Ids = [.. remaining.Select(r => r.Id)] };
+            }
+            if (held)
+            {
+                Announce(HudMessages.VerifyForLink);
+                continue;
+            }
+            if (remaining.Count == 0 || !remaining.All(r => r.Status == CaptureStatus.Uploaded))
+            {
+                if (failed) Announce(HudMessages.UploadFailed);
+                continue;
+            }
+            if (time.GetUtcNow() > batch.Deadline)
+            {
+                Announce(HudMessages.LinksReady);
+                continue;
+            }
+            var links = new List<string>();
+            foreach (var record in remaining)
+            {
+                try { links.Add((await FreshRemoteAsync(record.Id)).Url); }
+                catch (ApiException) { }
+            }
+            if (links.Count == 0)
+            {
+                Announce(HudMessages.RefreshFailed);
+                continue;
+            }
+            Announce(writer.WriteText(string.Join("\n", links)) ? HudMessages.LinksCopied(links.Count) : HudMessages.CopyFailed);
+        }
+    }
 
     // --- Realtime: captures made elsewhere (BEHAVIOR.md §13) ----------------------------------
 
