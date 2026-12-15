@@ -63,6 +63,7 @@ public sealed partial class FlyoutViewModel : ObservableObject
     Notice? NoticeNow()
     {
         if (!model.SignedIn) return new Notice("Sign in to upload: captures are queued.", "Sign in…", openSettings);
+        if (model.HotkeyNotice is { } taken) return new Notice(taken, "Settings…", openSettings);
         var held = model.Engine.Records.Select(r => r.Status).OfType<CaptureStatus.Held>().FirstOrDefault();
         if (held is not null) return new Notice($"{held.Message}. The link in your inbox finishes it.");
         return null;
@@ -70,7 +71,7 @@ public sealed partial class FlyoutViewModel : ObservableObject
 
     void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppModel.SignedIn) or nameof(AppModel.TrayState) or nameof(AppModel.Paused)) Refresh();
+        if (e.PropertyName is nameof(AppModel.SignedIn) or nameof(AppModel.TrayState) or nameof(AppModel.Paused) or nameof(AppModel.HotkeyNotice)) Refresh();
     }
 
     [RelayCommand]

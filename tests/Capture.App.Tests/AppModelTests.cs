@@ -64,7 +64,8 @@ public sealed class AppHarness : IDisposable
         Settings = AppSettings.Load(Path.Combine(Root, "settings.json"));
     }
 
-    public static async Task<AppHarness> CreateAsync(FakeApi? api = null, string? token = null, ISseTransport? transport = null)
+    public static async Task<AppHarness> CreateAsync(FakeApi? api = null, string? token = null, ISseTransport? transport = null,
+        FakeHotkey? hotkey = null, FakeSnipLauncher? snips = null)
     {
         var h = new AppHarness(api ?? new FakeApi(), token);
         h.Store = await LocalStore.OpenAsync(Path.Combine(h.Root, "store"));
@@ -74,7 +75,8 @@ public sealed class AppHarness : IDisposable
         h.Engine.HudRequested += m => { lock (h.Hud) h.Hud.Add(m); };
         // Backoff waits forever (until cancelled), so a test sees one connection at a time.
         var realtime = transport is null ? null : new RealtimeClient(h.Api, transport, h.Time, (_, ct) => Task.Delay(Timeout.Infinite, ct));
-        h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, new FixedContext(null), realtime: realtime);
+        h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, new FixedContext(null), realtime: realtime,
+            hotkey: hotkey, snips: snips, time: h.Time);
         return h;
     }
 
@@ -420,6 +422,147 @@ public class AppModelRealtimeTests
         h.Model.Start();
         await Eventually(() => !h.Model.SignedIn);
         Assert.Null(h.Tokens.Token);
+        await h.Model.StopAsync();
+    }
+}
+
+public sealed class FakeHotkey : Capture.Core.Hotkey.IGlobalHotkey
+{
+    public event Action? Pressed;
+    /// <summary>Combos another app holds.</summary>
+    public HashSet<Capture.Core.Hotkey.KeyCombo> Taken { get; } = [];
+    public Capture.Core.Hotkey.KeyCombo? Current { get; private set; }
+    public bool Register(Capture.Core.Hotkey.KeyCombo combo)
+    {
+        Current = null;
+        if (Taken.Contains(combo)) return false;
+        Current = combo;
+        return true;
+    }
+    public void Unregister() => Current = null;
+    public void Press() => Pressed?.Invoke();
+}
+
+public sealed class FakeSnipLauncher : Capture.App.Platform.ISnipLauncher
+{
+    public bool Opens { get; set; } = true;
+    public int Launches { get; private set; }
+    public bool Launch() { Launches++; return Opens; }
+}
+
+public class AppModelHotkeyTests
+{
+    static readonly byte[] Snip = FixtureImages.Image("snip");
+    static readonly byte[] Other = FixtureImages.Image("other");
+    const string Taken = "Ctrl+Shift+4 is taken by another app. Choose another shortcut in Settings.";
+
+    [Fact]
+    public async Task PressOpensSnippingToolAndNextCopyIsAHotkeyCapture()
+    {
+        var hotkey = new FakeHotkey();
+        var snips = new FakeSnipLauncher();
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: snips);
+        h.Model.Start();
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
+        hotkey.Press();
+        Assert.Equal(1, snips.Launches);
+        h.Clipboard.Copy(new CopiedImage(Snip, null, true));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
+        Assert.Equal(CaptureSource.Hotkey, h.Store.Records[0].Source);
+        Assert.NotNull(h.Store.Records[0].CopyUrlWhenUploadedBy);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task HotkeyWorksWhilePaused()
+    {
+        var hotkey = new FakeHotkey();
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
+        h.Model.Start();
+        h.Model.Paused = true;
+        hotkey.Press();
+        h.Clipboard.Copy(new CopiedImage(Snip, null, true));
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
+        h.Clipboard.Copy(new CopiedImage(Other, null, false)); // paused again: an ordinary copy isn't captured
+        await Task.Delay(100);
+        Assert.Single(h.Store.Records);
+        Assert.True(h.Clipboard.Paused);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task TakenShortcutShowsNotice()
+    {
+        var hotkey = new FakeHotkey();
+        hotkey.Taken.Add(Capture.Core.Hotkey.KeyCombo.Default);
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
+        h.Model.Start();
+        Assert.Equal(Taken, h.Model.HotkeyNotice);
+        var opened = 0;
+        var flyout = new Capture.App.ViewModels.FlyoutViewModel(h.Model, h.Queue, h.Time, () => opened++, () => { }, _ => { });
+        Assert.Equal(Taken, flyout.Notice?.Text);
+        Assert.Equal("Settings…", flyout.Notice?.ActionLabel);
+        flyout.Notice!.Action!();
+        Assert.Equal(1, opened);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task LaunchFailureSaysSo()
+    {
+        var hotkey = new FakeHotkey();
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher { Opens = false });
+        h.Model.Start();
+        hotkey.Press();
+        Assert.Contains(Capture.Core.HudMessages.SnippingToolFailed, h.Hud);
+        h.Clipboard.Copy(new CopiedImage(Other, null, false)); // not mistaken for a snip
+        Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
+        Assert.Equal(CaptureSource.Clipboard, h.Store.Records[0].Source);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task SetHotkeyKeepsOldWhenTaken()
+    {
+        var hotkey = new FakeHotkey();
+        var wanted = new Capture.Core.Hotkey.KeyCombo(Capture.Core.Hotkey.ModifierKeys.Control | Capture.Core.Hotkey.ModifierKeys.Alt, 0x53);
+        hotkey.Taken.Add(wanted);
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
+        h.Model.Start();
+        Assert.Equal("Ctrl+Alt+S is taken by another app. Choose another shortcut.", h.Model.SetHotkey(wanted));
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, h.Settings.Hotkey);
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
+        var free = wanted with { VirtualKey = 0x44 };
+        Assert.Null(h.Model.SetHotkey(free));
+        Assert.Equal(free, h.Settings.Hotkey);
+        Assert.Equal(free, hotkey.Current);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task TurningOffUnregisters()
+    {
+        var hotkey = new FakeHotkey();
+        hotkey.Taken.Add(Capture.Core.Hotkey.KeyCombo.Default);
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
+        h.Model.Start();
+        Assert.Null(h.Model.SetHotkey(null));
+        Assert.Null(h.Settings.Hotkey);
+        Assert.Null(hotkey.Current);
+        Assert.Null(h.Model.HotkeyNotice); // off is not "taken"
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task RecorderSuspendsTheShortcut()
+    {
+        var hotkey = new FakeHotkey();
+        using var h = await AppHarness.CreateAsync(token: "dev", hotkey: hotkey, snips: new FakeSnipLauncher());
+        h.Model.Start();
+        h.Model.SuspendHotkey();
+        Assert.Null(hotkey.Current);
+        h.Model.ResumeHotkey();
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
         await h.Model.StopAsync();
     }
 }

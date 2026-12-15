@@ -7,6 +7,7 @@ public static class HudMessages
     public const string ShareCopied = "✓ Share URL copied";
     public const string AiCopied = "✓ Copied for AI paste";
     public const string ImageCopied = "✓ Image copied";
+    public const string SnippingToolFailed = "Couldn't open Snipping Tool. Check it's installed, then try again.";
     public const string LinkReady = "Link ready in Capture";
     public const string LinksReady = "Links ready in Capture";
     public const string UploadFailed = "⚠ Upload failed: retry";

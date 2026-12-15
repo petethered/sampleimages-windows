@@ -2,6 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Capture.Core;
 using Capture.Core.Api;
 using Capture.Core.Auth;
+using Capture.Core.Hotkey;
+using Capture.App.Platform;
 using Capture.Core.Inputs;
 using Capture.Core.Realtime;
 using Capture.Core.Settings;
@@ -31,6 +33,9 @@ public sealed partial class AppModel : ObservableObject
     readonly IContextReader context;
     readonly Action<Action> post;
     readonly RealtimeClient? realtime;
+    readonly IGlobalHotkey? hotkey;
+    readonly ISnipLauncher? snips;
+    readonly SnipSession snip;
     readonly Lock realtimeGate = new();
     CancellationTokenSource? running;
     Task? loop;
@@ -40,9 +45,14 @@ public sealed partial class AppModel : ObservableObject
     /// <param name="post">Runs a state change on the UI thread (tests run it inline).</param>
     /// <param name="realtime">Live updates from other devices; none when null.</param>
     public AppModel(AppSettings settings, ITokenStore tokens, ICaptureApi api, LocalStore store, UploadQueue queue, CaptureEngine engine,
-        IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null, RealtimeClient? realtime = null)
+        IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null, RealtimeClient? realtime = null,
+        IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, TimeProvider? time = null)
     {
         this.realtime = realtime;
+        this.hotkey = hotkey;
+        this.snips = snips;
+        snip = new SnipSession(time ?? TimeProvider.System);
+        if (hotkey is not null) hotkey.Pressed += OnHotkeyPressed;
         this.settings = settings; this.tokens = tokens; this.api = api; this.store = store; this.queue = queue;
         this.engine = engine; this.clipboard = clipboard; this.folder = folder; this.context = context;
         this.post = post ?? (a => a());
@@ -71,6 +81,8 @@ public sealed partial class AppModel : ObservableObject
     [ObservableProperty] public partial TrayState TrayState { get; set; }
     /// <summary>Live updates are connected (BEHAVIOR.md §13: shown in Settings while it runs).</summary>
     [ObservableProperty] public partial bool Live { get; set; }
+    /// <summary>The shortcut couldn't be registered: the flyout says so, with "Settings…".</summary>
+    [ObservableProperty] public partial string? HotkeyNotice { get; set; }
 
     /// <summary>Stops the clipboard and folder from capturing. The hotkey still works.</summary>
     public bool Paused
@@ -80,7 +92,7 @@ public sealed partial class AppModel : ObservableObject
         {
             if (!SetProperty(ref field, value)) return;
             settings.Paused = value;
-            clipboard.Paused = value;
+            clipboard.Paused = value && !snip.Armed;
             TrayState = ComputeTrayState(value, SignedIn, store.Records);
         }
     }
@@ -93,6 +105,7 @@ public sealed partial class AppModel : ObservableObject
         clipboard.ImageCopied += OnImageCopied;
         folder.FileAppeared += OnFileAppeared;
         folder.Apply(settings.FolderWatch);
+        ResumeHotkey();
         // Off the UI thread: uploads read files and save the store, and quitting must not wait on the UI.
         var token = running.Token;
         loop = Task.Run(() => queue.RunAsync(async r =>
@@ -112,6 +125,7 @@ public sealed partial class AppModel : ObservableObject
         if (running is null) return;
         clipboard.ImageCopied -= OnImageCopied;
         folder.FileAppeared -= OnFileAppeared;
+        hotkey?.Unregister();
         // Cancel both loops before waiting on either: quitting has only a couple of seconds.
         var realtimeStopped = StopRealtimeAsync();
         await running.CancelAsync().ConfigureAwait(false);
@@ -120,8 +134,14 @@ public sealed partial class AppModel : ObservableObject
         running = null;
     }
 
-    void OnImageCopied(CopiedImage image) =>
-        _ = Task.Run(() => IngestAsync(image.Data, CaptureSource.Clipboard, image.App, null, image.MarkedScreenshot));
+    void OnImageCopied(CopiedImage image)
+    {
+        var fromHotkey = snip.TryClaim();
+        clipboard.Paused = Paused;
+        if (!fromHotkey && Paused) return;
+        _ = Task.Run(() => IngestAsync(image.Data, fromHotkey ? CaptureSource.Hotkey : CaptureSource.Clipboard, image.App, null,
+            fromHotkey || image.MarkedScreenshot));
+    }
 
     /// <summary>Ingests off the UI thread, and logs a failure rather than losing it in a forgotten task.</summary>
     async Task IngestAsync(byte[] data, CaptureSource source, FrontApp? app, string? filename, bool marked = false)
@@ -214,6 +234,60 @@ public sealed partial class AppModel : ObservableObject
         await cts.CancelAsync().ConfigureAwait(false);
         if (loop is not null) await loop.ConfigureAwait(false);
         cts.Dispose();
+    }
+
+    // --- Hotkey (BEHAVIOR.md §2.3) -----------------------------------------------------------
+
+    public static string TakenMessage(KeyCombo combo) => $"{combo.Display} is taken by another app. Choose another shortcut.";
+    static string TakenNotice(KeyCombo combo) => $"{combo.Display} is taken by another app. Choose another shortcut in Settings.";
+
+    /// <summary>
+    /// Opens Snipping Tool; the next copied image within a minute is the snip, captured with source
+    /// Hotkey (its link is copied once uploaded), even while capture is paused.
+    /// </summary>
+    void OnHotkeyPressed()
+    {
+        snip.Arm();
+        clipboard.Paused = false;
+        if (snips?.Launch() == true) return;
+        snip.Cancel();
+        clipboard.Paused = Paused;
+        engine.Announce(HudMessages.SnippingToolFailed);
+    }
+
+    /// <summary>Sets the shortcut (null turns it off). Returns an error and keeps the old one when another app holds it.</summary>
+    public string? SetHotkey(KeyCombo? combo)
+    {
+        if (combo is not { } wanted)
+        {
+            hotkey?.Unregister();
+            settings.Hotkey = null;
+            HotkeyNotice = null;
+            return null;
+        }
+        if (hotkey is null || hotkey.Register(wanted))
+        {
+            settings.Hotkey = wanted;
+            HotkeyNotice = null;
+            return null;
+        }
+        ResumeHotkey();
+        return TakenMessage(wanted);
+    }
+
+    /// <summary>While the recorder listens, so pressing the current shortcut records it rather than firing it.</summary>
+    public void SuspendHotkey() => hotkey?.Unregister();
+
+    /// <summary>Registers the saved shortcut again; a failure shows the flyout notice.</summary>
+    public void ResumeHotkey()
+    {
+        if (hotkey is null) return;
+        if (settings.Hotkey is not { } combo)
+        {
+            HotkeyNotice = null;
+            return;
+        }
+        HotkeyNotice = hotkey.Register(combo) ? null : TakenNotice(combo);
     }
 
     // --- Account ---------------------------------------------------------------------------

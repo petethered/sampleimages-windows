@@ -24,6 +24,7 @@ public partial class App : Application
     Mutex? instance;
     EventWaitHandle? openSignal;
     HiddenWindow? hidden;
+    GlobalHotkey? hotkey;
     AppModel? model;
     TrayIcon? tray;
     Hud? hud;
@@ -92,7 +93,9 @@ public partial class App : Application
         var engine = new CaptureEngine(settings, store, queue, api, new WicImageNormalizer(), new WindowsOcr(), context, writer, TimeProvider.System);
         var folder = new ScreenshotFolder(ScreenshotFolder.LocateScreenshots, TimeProvider.System);
         var realtime = new RealtimeClient(api, new HttpSseTransport(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }), TimeProvider.System);
-        var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post, realtime);
+        hotkey = new GlobalHotkey(hidden);
+        var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post, realtime,
+            hotkey, new SnipLauncher(), TimeProvider.System);
         listener.Listen(hidden);
         SystemEvents.PowerModeChanged += (_, args) =>
         {
@@ -166,6 +169,7 @@ public partial class App : Application
         tray?.Dispose();
         hud?.Close();
         flyout?.Close();
+        hotkey?.Dispose();
         hidden?.Dispose();
         instance?.Dispose();
         Log.Info("Capture stopped");
