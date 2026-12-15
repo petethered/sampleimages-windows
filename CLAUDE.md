@@ -1,0 +1,135 @@
+# windows/CLAUDE.md
+
+**Capture for Windows**: a tray app that does for Windows what `mac/` does for the Mac. Every screenshot and copied image becomes a link that a remote Claude session (over SSH) can fetch, and the tray flyout shows recent captures. It talks to the same live API (api.sampleimages.com) and the same web app (capture.sampleimages.com) as the Mac app.
+
+You are probably an agent on a Windows PC with this repo cloned. Read these first, in order:
+
+1. This file.
+2. `windows/docs/SPEC.md`: what to build for v1, and what's out.
+3. `windows/docs/BEHAVIOR.md`: what the Mac app does, as a platform-neutral spec. The Windows app matches it unless SPEC.md says otherwise.
+4. `windows/docs/API.md`: the API as a desktop client uses it.
+5. `windows/docs/PORTING.md`: which Mac files and tests map to which Windows projects, and the test checklist.
+6. `windows/docs/DESIGN.md`: the flyout and settings design (tokens, layout, copy).
+7. `windows/docs/SETUP.md`: machine setup. Run `windows\bin\setup.ps1` before anything else.
+
+Background: the root `CLAUDE.md`, the design spec `docs/specs/2026-12-14-capture-design.md`, and `mac/CLAUDE.md`, which explains *why* the Mac app does things.
+
+## Status
+
+Nothing is built yet. This folder is the handoff: docs, a setup script, a check script and a CI template.
+
+- **First step:** confirm the open decisions below with Pete.
+- **Then:** write the plan with the superpowers writing-plans skill, to `docs/plans/<date>-capture-windows.md`.
+- **Pete reviews the plan before anything is built.**
+
+## Open decisions (confirm with Pete before planning)
+
+From the feasibility report (https://claude.ai/artifact/C6dGSUiqbY8XnYHpaAyAtF). The defaults below are the report's recommendations, not Pete's answers.
+
+| # | Question | Default if Pete agrees |
+|---|---|---|
+| 1 | The design spec lists Windows as a non-goal. Is it a goal now? | Yes (he asked for this folder) |
+| 2 | C# / WPF, or Tauri (Rust + web UI)? | C# on .NET 10, WPF, H.NotifyIcon |
+| 3 | Windows v1 without image tags (there's no built-in classifier), or server-side tagging for both apps? | No tags in v1 |
+| 4 | Ctrl+Shift+4 opens Snipping Tool (`ms-screenclip:`), which puts the result on the clipboard, or our own overlay (+2–3 days)? | Snipping Tool in v1 |
+| 5 | Signing: Azure Trusted Signing for MEEZER LLC, or an OV certificate? | Azure Trusted Signing |
+| 6 | ARM64 at launch? Who uses it besides Pete? | x64 + ARM64 |
+| 7 | Device platform as an API field (database change), or neutral wording? | Add a `platform` field |
+
+## Stack (unless decision 2 changes it)
+
+- **.NET 10** (LTS), C# 14, nullable on, warnings as errors.
+- **WPF** for UI.
+- **H.NotifyIcon.Wpf** for the tray icon.
+- **CommunityToolkit.Mvvm** for view models.
+- **Velopack** for the installer and updates (Phase 5).
+- **xUnit v3** for tests.
+- Imaging through WPF's built-in WIC (`System.Windows.Media.Imaging`): no ImageSharp, which has a commercial licence.
+- OCR through `Windows.Media.Ocr` (WinRT, via the `net10.0-windows10.0.19041.0` TFM).
+- Check every package version on NuGet when you add it. Versions in these docs are what was current in Dec 2026 **(verify)**.
+
+## Layout (to create in Phase 0)
+
+```
+windows/
+  Capture.slnx
+  Directory.Build.props        # net10.0, nullable, TreatWarningsAsErrors, LangVersion latest
+  src/Capture.Core/            # net10.0, NO Windows APIs: API client, models, multipart, upload queue,
+                               # local store, link policy, AI paste formatter, SSE parser, realtime rules,
+                               # clipboard-filter decisions, engine orchestration. Builds and tests on any OS.
+  src/Capture.App/             # net10.0-windows10.0.19041.0, WPF exe: tray, flyout, settings, HUD,
+                               # clipboard listener, Screenshots-folder watcher, hotkey, OCR, context,
+                               # token store (DPAPI / Credential Manager), launch at login.
+  tests/Capture.Core.Tests/    # xUnit v3, ports of mac/Tests/CaptureCoreTests (see PORTING.md)
+  tests/Capture.App.Tests/     # net10.0-windows: the OS adapters behind their interfaces
+  bin/                         # setup.ps1, check.ps1, lib.ps1 (scripts, not build output)
+  ci/windows.yml               # GitHub Actions template; copy to .github/workflows/ when the solution exists
+  docs/
+```
+
+Keep `Capture.Core` free of Windows APIs. Each OS-bound piece goes behind an interface in Core (`IClipboard`, `IScreenshotFolder`, `IOcr`, `ITokenStore`, `IClock`…) and is implemented in App. That mirrors the Mac's CaptureCore/Capture split, so Core's tests are ports of the Swift tests.
+
+## Commands (from the repo root, PowerShell 7)
+
+```powershell
+windows\bin\setup.ps1             # check the machine (add -Install to winget-install what's missing) → SUMMARY
+windows\bin\check.ps1             # build Release + run all tests + the privacy log check → SUMMARY
+windows\bin\check.ps1 -Filter Multipart   # one test class
+dotnet run --project windows\src\Capture.App   # run the app
+```
+
+`dotnet test` on `Capture.Core.Tests` also works on a Mac or Linux with the .NET 10 SDK, which helps when Pete's Mac session reviews your work.
+
+## Rules
+
+These carry over from the rest of the repo, and they are not optional.
+
+- **Test only with test@example.com.** Its password is in `credentials\capture-test-account.txt`, which Pete copies to you by hand (see SETUP.md). **Never use Pete's own accounts** (user@example.com, user2@example.com). Delete the test captures you create, and sign the test device out when you're done. Don't touch captures you didn't create.
+- **Never log the device token, OCR text, window titles or URLs.** Log through the `Log` wrapper (Phase 0), which redacts by default. `check.ps1` fails on logging calls that pass those values.
+- **Never move, rename, modify or delete files in the user's Screenshots folder.** Read them, never change them.
+- **Secrets** go in the gitignored `credentials\` folder at the repo root, never in the repo, in logs or in an environment variable checked into CI config. Signing secrets go in GitHub Actions secrets.
+- **Commits** have a subject and body only, with no AI attribution (no `Co-Authored-By`, no "Generated with" footer). Work on `main` unless Pete says otherwise.
+- **Scripts are verbose:**
+  - cyan for progress, green for success, yellow for warnings, red for errors (helpers in `bin\lib.ps1`);
+  - per-item progress and counts;
+  - they end with `===== SUMMARY (paste back to Claude) =====` and plain lines with no colour codes.
+- **No server access from Windows.** The API, the web app and the server are changed from Pete's Mac session, which has the SSH key and the server-side test setup. Two API changes are known to be needed:
+  - `GET /api/realtime/token?client=windows` (the token endpoint accepts only `web|mac` today);
+  - a device `platform` field (decision 7). Until then, the server stores a blank or over-long device name (over 100 bytes) as "Mac", so always send a name such as "Windows · <machine name>", cut to 100 bytes.
+  Write them up for Pete and don't edit `api/` yourself.
+- **Don't touch** the shared nginx config, the Bunny CDN zone or the sampleimages.com catalog site.
+- **Process:**
+  - Pete reviews each plan before it's built.
+  - Execute natively with TDD (test first, watch it fail).
+  - At the end of a plan, run one review pass: architecture, design-consistency and naming agents in parallel, REPORT ONLY. Check their findings against the code yourself, then apply them in one pass.
+- **Anything waiting on Pete** goes at the end of your reply in a `> ⚠️ **WAITING ON YOUR GO**` block.
+- **User-facing copy** is plain language that says what to do next, and matches the Mac's strings (BEHAVIOR.md) except where Windows needs different words ("tray" vs "menu bar", Ctrl vs ⌘).
+
+## Windows facts to design around
+
+From the feasibility report; check them on the real machine.
+
+- **Win11 hides new tray icons in the overflow.** First run must tell the user to pin it, with a picture.
+- **Tray icons aren't drop targets.** Drops go on the open flyout, plus a Send To → Capture shortcut (later phase).
+- **Clipboard:**
+  - `AddClipboardFormatListener` → `WM_CLIPBOARDUPDATE`, so there's no polling.
+  - Other apps hold the clipboard open, so retry reads.
+  - Prefer the `PNG` format, then `CF_DIBV5` / `CF_DIB`. DIBs are bottom-up and often carry a junk alpha channel.
+  - `CF_HDROP` means copied files.
+- **Do-not-record markers:** `ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory`=0, `CanUploadToCloudClipboard`=0. Password managers set them.
+- **Screenshots:**
+  - Win+PrtScn saves to `FOLDERID_Screenshots`, which OneDrive can redirect.
+  - Snipping Tool both copies and (on Win11) auto-saves, so **one snip arrives twice**: the pixel-hash dedupe must catch it, with a test.
+  - Use `kind=screenshot` when the clipboard owner is the Snipping Tool process or the file came from the Screenshots folder **(verify the process names)**.
+- **No Screen Recording or Automation permission exists.** The foreground window title is free (`GetForegroundWindow` / `GetWindowText`). Browser addresses need UI Automation: best effort, with a timeout and a setting to turn it off.
+- **OCR** covers only installed language packs. Very tall images must be split into tiles. Show the installed OCR languages in Settings.
+- **Token storage:** Credential Manager or DPAPI (CurrentUser). That's weaker than the Keychain, but it's the platform norm.
+- **Launch at login:** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. The user can disable it in Task Manager (`StartupApproved`), so read the state back.
+- **SmartScreen** warns on new signers until reputation builds, even with a signed build.
+
+## Where data lives
+
+- Captures, thumbnails and the upload queue: `%LOCALAPPDATA%\Capture\` (`records.json`, `images\`, `thumbs\`), the newest 50. Use the same JSON shape as the Mac's `records.json` (BEHAVIOR.md).
+- Settings: `%LOCALAPPDATA%\Capture\settings.json`.
+- Device token: Credential Manager, target `com.meezer.capturesampleimages`, user `deviceToken`.
+- Logs: `%LOCALAPPDATA%\Capture\logs\`, redacted, rolled daily, 7 days kept.

@@ -1,0 +1,34 @@
+# GitHub Actions template for Capture for Windows.
+# Copy to .github/workflows/windows.yml once windows/Capture.slnx exists (Phase 0).
+# Signing and Velopack packing are added in Phase 5, with secrets in the repo's Actions secrets.
+name: windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+
+jobs:
+  check:
+    strategy:
+      matrix:
+        include:
+          - runner: windows-latest      # x64
+          - runner: windows-11-arm      # ARM64 (verify the runner label is available to this repo)
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: check
+        shell: pwsh
+        run: windows/bin/check.ps1
+      - name: test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ matrix.runner }}
+          path: windows/artifacts/check/

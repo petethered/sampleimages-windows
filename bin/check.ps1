@@ -1,0 +1,65 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+  Builds Capture for Windows (Release), runs every test, and checks that no log call passes
+  a token, OCR text, a window title or an address. Verbose; ends with a SUMMARY block.
+.PARAMETER Filter
+  Run only tests whose fully-qualified name contains this text (dotnet test --filter).
+.EXAMPLE
+  windows\bin\check.ps1
+  windows\bin\check.ps1 -Filter Multipart
+#>
+param([string]$Filter)
+$ErrorActionPreference = 'Continue'
+. "$PSScriptRoot\lib.ps1"
+$win = Join-Path (Get-RepoRoot) 'windows'
+$sln = Get-ChildItem $win -Filter 'Capture.sln*' -File | Select-Object -First 1
+$failed = 0
+
+Write-Banner 'Capture check'
+
+if (-not $sln) {
+    Write-Warn 'no solution yet (windows\Capture.slnx): Phase 0 creates it'
+    Write-Summary 'OK (nothing to build yet)'
+    exit 0
+}
+$out = Join-Path $win 'artifacts\check'
+New-Item -ItemType Directory -Force $out | Out-Null
+
+# --- Build ------------------------------------------------------------------------
+Write-Step "dotnet build $($sln.Name) -c Release"
+$sw = [Diagnostics.Stopwatch]::StartNew()
+dotnet build $sln.FullName -c Release -nologo -v:quiet *> (Join-Path $out 'build.log')
+if ($LASTEXITCODE -ne 0) {
+    Select-String -Path (Join-Path $out 'build.log') -Pattern 'error' | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Line)" -ForegroundColor Red }
+    Write-Fail "build failed, see windows\artifacts\check\build.log"
+    Write-Summary 'FAIL'; exit 1
+}
+Write-Ok "built in $([int]$sw.Elapsed.TotalSeconds)s"; Add-Note 'build: ok (warnings are errors)'
+
+# --- Tests ----------------------------------------------------------------------------
+$testArgs = @('test', $sln.FullName, '-c', 'Release', '--no-build', '-nologo', '--logger', "trx;LogFilePrefix=check", '--results-directory', $out)
+if ($Filter) { $testArgs += @('--filter', "FullyQualifiedName~$Filter"); Write-Step "dotnet test (filter: $Filter)" } else { Write-Step 'dotnet test (all projects)' }
+$testLog = Join-Path $out 'test.log'
+dotnet @testArgs *> $testLog
+$code = $LASTEXITCODE
+$totals = Select-String -Path $testLog -Pattern '(Passed!|Failed!|Skipped!) .*' | ForEach-Object { $_.Matches[0].Value }
+foreach ($t in $totals) { if ($t -like 'Failed!*') { Write-Fail $t } else { Write-Ok $t }; Add-Note "tests: $t" }
+if ($code -ne 0) {
+    Select-String -Path $testLog -Pattern '^\s+Failed ' | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Line.Trim())" -ForegroundColor Red }
+    Write-Fail 'tests failed, see windows\artifacts\check\test.log'; $failed++
+}
+
+# --- Privacy: log calls must not carry user data -----------------------------------
+Write-Step 'privacy check: Log.* calls with tokens, OCR text, window titles or addresses'
+$pattern = 'Log\.\w+\([^;]*\b(Token|DeviceToken|OcrText|Text\s*=|WindowTitle|Title|Url|Address)\b'
+$hits = Get-ChildItem (Join-Path $win 'src') -Recurse -Filter *.cs |
+    Select-String -Pattern $pattern |
+    Where-Object { $_.Line -notmatch 'privacy-check: allow' }
+if ($hits) {
+    foreach ($h in $hits) { Write-Fail "$($h.Path | Resolve-Path -Relative):$($h.LineNumber): $($h.Line.Trim())" }
+    Write-Fail "$(@($hits).Count) log call(s) may leak user data (mark a reviewed false positive with  // privacy-check: allow)"; $failed++
+} else { Write-Ok 'no log call passes user data'; Add-Note 'privacy check: ok' }
+
+if ($failed -eq 0) { Write-Summary 'OK' } else { Write-Summary 'FAIL' }
+exit $failed
