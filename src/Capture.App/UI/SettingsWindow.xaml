@@ -101,6 +101,9 @@
             <RadioButton Style="{StaticResource Tab}" GroupName="Tabs" IsChecked="{Binding Tab, Converter={StaticResource Is}, ConverterParameter=Capture}">
                 <StackPanel><TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE722;" /><TextBlock HorizontalAlignment="Center" FontSize="11" Text="Capture" /></StackPanel>
             </RadioButton>
+            <RadioButton Style="{StaticResource Tab}" GroupName="Tabs" IsChecked="{Binding Tab, Converter={StaticResource Is}, ConverterParameter=Shortcut}">
+                <StackPanel><TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE765;" /><TextBlock HorizontalAlignment="Center" FontSize="11" Text="Shortcut" /></StackPanel>
+            </RadioButton>
             <RadioButton Style="{StaticResource Tab}" GroupName="Tabs" IsChecked="{Binding Tab, Converter={StaticResource Is}, ConverterParameter=General}">
                 <StackPanel><TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE713;" /><TextBlock HorizontalAlignment="Center" FontSize="11" Text="General" /></StackPanel>
             </RadioButton>
@@ -261,6 +264,36 @@
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Tray icon" />
                     <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.PinHint}" />
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Shortcut -->
+            <StackPanel Visibility="{Binding Tab, Converter={x:Static ui:EnumVisible.Instance}, ConverterParameter=Shortcut}">
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Capture shortcut" />
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="Recorder" MinWidth="160" Padding="12,3" Content="{Binding ShortcutText}" Command="{Binding StartRecordingCommand}"
+                                    AutomationProperties.Name="Capture shortcut" PreviewKeyDown="OnRecorderKeyDown" LostKeyboardFocus="OnRecorderLostFocus" />
+                            <Button Margin="6,0,0,0" Padding="12,3" Content="Turn off" Command="{Binding TurnOffShortcutCommand}" />
+                        </StackPanel>
+                        <TextBlock Foreground="{DynamicResource Problem}" Text="{Binding ShortcutError}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding ShortcutError, Converter={StaticResource Shown}}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.ShortcutHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="It copies" />
+                    <StackPanel>
+                        <Border HorizontalAlignment="Left" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource Control}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Copies" Content="Link" IsChecked="{Binding ItCopies, Converter={StaticResource Is}, ConverterParameter=DefaultLink}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Copies" Content="Share link" IsChecked="{Binding ItCopies, Converter={StaticResource Is}, ConverterParameter=ShareLink}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Copies" Content="AI paste" IsChecked="{Binding ItCopies, Converter={StaticResource Is}, ConverterParameter=AiPaste}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding ItCopiesHint}" />
+                    </StackPanel>
                 </DockPanel>
             </StackPanel>
 

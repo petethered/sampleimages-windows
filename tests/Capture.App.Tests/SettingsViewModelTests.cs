@@ -18,9 +18,9 @@ public sealed class FakeLoginItem : ILoginItem
 public class SettingsViewModelTests
 {
     static async Task<(AppHarness, SettingsViewModel, FakeLoginItem, List<string>)> Create(string? token = null, FakeApi? api = null,
-        Func<string?>? pickApp = null, IReadOnlyList<string>? languages = null)
+        Func<string?>? pickApp = null, IReadOnlyList<string>? languages = null, FakeHotkey? hotkey = null)
     {
-        var h = await AppHarness.CreateAsync(api, token);
+        var h = await AppHarness.CreateAsync(api, token, hotkey: hotkey, snips: hotkey is null ? null : new FakeSnipLauncher());
         var login = new FakeLoginItem();
         var opened = new List<string>();
         var vm = new SettingsViewModel(h.Model, login, @"C:\Users\test\AppData\Local\Capture", opened.Add, home: @"C:\Users\test",
@@ -279,5 +279,107 @@ public class SettingsViewModelTests
         Assert.Contains(nameof(SettingsViewModel.AccountStatus), changed);
         Assert.Contains(nameof(SettingsViewModel.LiveHint), changed);
         Assert.Equal("Off: they'll appear when Capture next connects.", SettingsViewModel.LiveOffHint);
+    }
+
+    // --- Shortcut tab --------------------------------------------------------------------
+
+    const int VkS = 0x53, VkEsc = 0x1B, VkCtrl = 0x11;
+    static readonly Capture.Core.Hotkey.ModifierKeys CtrlAlt = Capture.Core.Hotkey.ModifierKeys.Control | Capture.Core.Hotkey.ModifierKeys.Alt;
+
+    [Fact]
+    public async Task RecorderShowsCurrentShortcut()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        Assert.Equal("Ctrl+Shift+4", vm.ShortcutText);
+        vm.StartRecordingCommand.Execute(null);
+        Assert.True(vm.Recording);
+        Assert.Equal("Type a shortcut…", vm.ShortcutText);
+    }
+
+    [Fact]
+    public async Task RecordingSetsShortcut()
+    {
+        var hotkey = new FakeHotkey();
+        var (h, vm, _, _) = await Create(hotkey: hotkey);
+        using var _h = h;
+        h.Model.Start();
+        vm.StartRecordingCommand.Execute(null);
+        Assert.Null(hotkey.Current); // suspended while listening
+        Assert.False(vm.RecordKey(VkCtrl, Capture.Core.Hotkey.ModifierKeys.Control)); // Ctrl alone: keep listening
+        Assert.True(vm.Recording);
+        Assert.True(vm.RecordKey(VkS, CtrlAlt));
+        Assert.False(vm.Recording);
+        Assert.Equal("Ctrl+Alt+S", vm.ShortcutText);
+        Assert.Equal(new Capture.Core.Hotkey.KeyCombo(CtrlAlt, VkS), h.Settings.Hotkey);
+        Assert.Equal(h.Settings.Hotkey, hotkey.Current);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task TakenShortcutShowsInRed()
+    {
+        var hotkey = new FakeHotkey();
+        hotkey.Taken.Add(new Capture.Core.Hotkey.KeyCombo(CtrlAlt, VkS));
+        var (h, vm, _, _) = await Create(hotkey: hotkey);
+        using var _h = h;
+        h.Model.Start();
+        vm.StartRecordingCommand.Execute(null);
+        vm.RecordKey(VkS, CtrlAlt);
+        Assert.Equal("Ctrl+Alt+S is taken by another app. Choose another shortcut.", vm.ShortcutError);
+        Assert.Equal("Ctrl+Shift+4", vm.ShortcutText);
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
+        vm.StartRecordingCommand.Execute(null);
+        Assert.Null(vm.ShortcutError);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task EscCancelsRecording()
+    {
+        var hotkey = new FakeHotkey();
+        var (h, vm, _, _) = await Create(hotkey: hotkey);
+        using var _h = h;
+        h.Model.Start();
+        vm.StartRecordingCommand.Execute(null);
+        Assert.True(vm.RecordKey(VkEsc, Capture.Core.Hotkey.ModifierKeys.None));
+        Assert.False(vm.Recording);
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, hotkey.Current);
+        Assert.Equal(Capture.Core.Hotkey.KeyCombo.Default, h.Settings.Hotkey);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task TurnOffStoresEmpty()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        vm.TurnOffShortcutCommand.Execute(null);
+        Assert.Null(h.Settings.Hotkey);
+        Assert.Equal("Off", vm.ShortcutText);
+        Assert.Contains("\"hotkey\": \"\"", File.ReadAllText(Path.Combine(h.Root, "settings.json")));
+    }
+
+    [Fact]
+    public async Task ItCopiesSaves()
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        Assert.Equal(HotkeyCopies.DefaultLink, vm.ItCopies);
+        vm.ItCopies = HotkeyCopies.AiPaste;
+        Assert.Equal(HotkeyCopies.AiPaste, h.Settings.ControlShift4Copies);
+    }
+
+    [Theory]
+    [InlineData(HotkeyCopies.DefaultLink, "Private unless the capture is shared.")]
+    [InlineData(HotkeyCopies.ShareLink, "Shares the capture, then copies its public link.")]
+    [InlineData(HotkeyCopies.AiPaste, "The link plus the text in the image, ready to paste to Claude.")]
+    public async Task ShortcutHintByValue(HotkeyCopies copies, string hint)
+    {
+        var (h, vm, _, _) = await Create();
+        using var _h = h;
+        vm.ItCopies = copies;
+        Assert.Equal(hint, vm.ItCopiesHint);
+        Assert.Equal("Opens Snipping Tool, then copies once the upload finishes.", SettingsViewModel.ShortcutHint);
     }
 }

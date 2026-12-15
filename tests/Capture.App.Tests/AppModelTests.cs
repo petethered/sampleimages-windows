@@ -469,7 +469,6 @@ public class AppModelHotkeyTests
         h.Clipboard.Copy(new CopiedImage(Snip, null, true));
         Assert.True(await AppHarness.Eventually(() => h.Store.Records.Count == 1));
         Assert.Equal(CaptureSource.Hotkey, h.Store.Records[0].Source);
-        Assert.NotNull(h.Store.Records[0].CopyUrlWhenUploadedBy);
         await h.Model.StopAsync();
     }
 

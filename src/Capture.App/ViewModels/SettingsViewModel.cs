@@ -4,6 +4,7 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Capture.Core.Api;
+using Capture.Core.Hotkey;
 using Capture.Core.Settings;
 using Capture.Core.Startup;
 
@@ -21,6 +22,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public const string NoAppsHint = "No apps. Password managers are always skipped.";
     public const string BrowserHint = "Works with Edge, Chrome, Firefox and most other browsers. Turn this off to keep only the app and window title.";
     public const string NoOcrLanguages = "No text-recognition languages are installed. Add one in Windows Settings → Time & language → Language & region.";
+    public const string ShortcutHint = "Opens Snipping Tool, then copies once the upload finishes.";
     public const string OcrHint = "Text in your captures is read on this PC in this language, so you can search for it.";
 
     readonly AppModel model;
@@ -170,6 +172,78 @@ public sealed partial class SettingsViewModel : ObservableObject
         get => model.Settings.BrowserAddresses;
         set { model.Settings.BrowserAddresses = value; OnPropertyChanged(); }
     }
+
+    // --- Shortcut -----------------------------------------------------------------------------
+
+    /// <summary>The recorder is listening for a key press (the shortcut itself is suspended meanwhile).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShortcutText))] public partial bool Recording { get; private set; }
+
+    /// <summary>Shown in red under the recorder: the shortcut another app holds.</summary>
+    [ObservableProperty] public partial string? ShortcutError { get; private set; }
+
+    public string ShortcutText => Recording ? "Type a shortcut…" : model.Settings.Hotkey?.Display ?? "Off";
+
+    [RelayCommand]
+    void StartRecording()
+    {
+        ShortcutError = null;
+        model.SuspendHotkey();
+        Recording = true;
+    }
+
+    /// <summary>
+    /// A key press while recording. Esc cancels; a modifier on its own, or a key without Ctrl, Alt
+    /// or Win, keeps listening (false). Anything else is tried as the new shortcut.
+    /// </summary>
+    public bool RecordKey(int virtualKey, ModifierKeys modifiers)
+    {
+        if (!Recording) return false;
+        if (virtualKey == 0x1B && modifiers == ModifierKeys.None)
+        {
+            StopRecording();
+            return true;
+        }
+        if (KeyCombo.FromKeyEvent(virtualKey, modifiers) is not { } combo) return false;
+        Recording = false;
+        ShortcutError = model.SetHotkey(combo);
+        OnPropertyChanged(nameof(ShortcutText));
+        return true;
+    }
+
+    /// <summary>Focus left the recorder: put the saved shortcut back.</summary>
+    public void StopRecording()
+    {
+        if (!Recording) return;
+        Recording = false;
+        model.ResumeHotkey();
+    }
+
+    [RelayCommand]
+    void TurnOffShortcut()
+    {
+        Recording = false;
+        ShortcutError = model.SetHotkey(null);
+        OnPropertyChanged(nameof(ShortcutText));
+    }
+
+    /// <summary>"It copies": what Ctrl+Shift+4 puts on the clipboard once its upload finishes.</summary>
+    public HotkeyCopies ItCopies
+    {
+        get => model.Settings.ControlShift4Copies;
+        set
+        {
+            model.Settings.ControlShift4Copies = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ItCopiesHint));
+        }
+    }
+
+    public string ItCopiesHint => ItCopies switch
+    {
+        HotkeyCopies.ShareLink => "Shares the capture, then copies its public link.",
+        HotkeyCopies.AiPaste => "The link plus the text in the image, ready to paste to Claude.",
+        _ => "Private unless the capture is shared.",
+    };
 
     // --- General ----------------------------------------------------------------------------
 
