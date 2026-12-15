@@ -155,3 +155,46 @@ public sealed class FakeApi : ICaptureApi
 
     public Task<Account> MeAsync(CancellationToken ct = default) => Task.FromResult(Me());
 }
+
+/// <summary>
+/// Decodes fixture "images": UTF-8 text <c>"&lt;hash&gt;|&lt;w&gt;x&lt;h&gt;[|variant]"</c>. The same hash with a
+/// different variant is the same pixels in different bytes. Anything else isn't an image.
+/// </summary>
+public sealed class FakeNormalizer : Capture.Core.Image.IImageNormalizer
+{
+    public Capture.Core.Image.NormalizedImage? Normalize(byte[] data)
+    {
+        var parts = System.Text.Encoding.UTF8.GetString(data).Split('|');
+        if (parts.Length < 2 || parts[1].Split('x') is not [var w, var h]) return null;
+        var jpeg = parts.Length > 2 && parts[2] == "jpeg";
+        return new(data, jpeg ? "image/jpeg" : "image/png", jpeg ? "jpg" : "png", int.Parse(w), int.Parse(h), parts[0], false);
+    }
+
+    public byte[] Thumbnail(byte[] normalized) => "thumb"u8.ToArray();
+    public byte[] ToPng(byte[] data) => [.. "PNG:"u8.ToArray(), .. data];
+}
+
+public sealed class FakeAnalyzer : Capture.Core.Image.IImageAnalyzer
+{
+    public Task<Capture.Core.Image.ImageAnalysis> AnalyzeAsync(byte[] image, CancellationToken ct) =>
+        Task.FromResult(new Capture.Core.Image.ImageAnalysis("Error 502", ["terminal"]));
+}
+
+public sealed class FakeWriter : Capture.Core.Clipboard.IClipboardWriter
+{
+    public string? Text { get; private set; }
+    public byte[]? Png { get; private set; }
+    public void WriteText(string text) { Text = text; Png = null; }
+    public void WritePng(byte[] png) { Png = png; Text = null; }
+    /// <summary>Something the user copied in another app.</summary>
+    public void UserCopied(string text) => Text = text;
+}
+
+public sealed class FakeContext : Capture.Core.Inputs.IContextReader
+{
+    public Capture.Core.Inputs.FrontApp? Frontmost() => null;
+    public Task<Capture.Core.Inputs.CaptureContext> ReadAsync(Capture.Core.Inputs.FrontApp? app, CancellationToken ct) =>
+        Task.FromResult(app is null
+            ? new Capture.Core.Inputs.CaptureContext(null, null, null)
+            : new Capture.Core.Inputs.CaptureContext(app.DisplayName ?? app.ProcessName, "ssh user@host", null));
+}
