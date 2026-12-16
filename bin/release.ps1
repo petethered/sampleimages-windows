@@ -116,6 +116,8 @@ foreach ($arch in $archs) {
     Copy-Item (Join-Path $win 'packaging\share') $stage -Recurse
     $manifest = Join-Path $stage 'AppxManifest.xml'
     (Get-Content $manifest -Raw).Replace('__VERSION__', "$version.0") | Set-Content $manifest -NoNewline
+    $missing = @(Get-MissingShareFiles -PublishDir $publish -Manifest $manifest)
+    if ($missing.Count -gt 0) { Stop-Release "the publish folder has no $($missing -join ', '): the share target couldn't start ($arch)" }
     $msix = Join-Path $publish 'Capture.Share.msix'
     & $makeappx pack /d $stage /p $msix /nv /o *> (Join-Path $work "$arch-makeappx.log")
     if ($LASTEXITCODE -ne 0) { Stop-Release "makeappx failed, see windows\artifacts\release\$arch-makeappx.log" }

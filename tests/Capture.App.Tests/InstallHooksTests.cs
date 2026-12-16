@@ -9,6 +9,13 @@ public class InstallHooksTests
     {
         public List<string> Calls { get; } = [];
         public bool Throw { get; init; }
+        public Version? Registered { get; init; }
+        public int FailRemovals { get; set; }
+        public Version? RegisteredVersion()
+        {
+            Calls.Add("version");
+            return Throw ? throw new InvalidOperationException("package manager failed") : Registered;
+        }
         public Task RegisterAsync(string installDir)
         {
             Calls.Add($"register {installDir}");
@@ -17,6 +24,7 @@ public class InstallHooksTests
         public Task RemoveAsync()
         {
             Calls.Add("remove");
+            if (FailRemovals > 0) { FailRemovals--; return Task.FromException(new InvalidOperationException("in use")); }
             return Throw ? Task.FromException(new InvalidOperationException("deployment failed")) : Task.CompletedTask;
         }
     }
@@ -45,7 +53,7 @@ public class InstallHooksTests
         var share = new FakeShare();
         var login = new FakeLoginItem();
         login.SetEnabled(true);
-        await new InstallHooks(share, login).BeforeUninstallAsync();
+        await new InstallHooks(share, login, TimeSpan.Zero).BeforeUninstallAsync();
         Assert.False(login.IsEnabled);
         Assert.Equal(["remove"], share.Calls);
         Assert.True(File.Exists(Path.Combine(data.FullName, "records.json")), "the data folder is left alone");
@@ -55,12 +63,36 @@ public class InstallHooksTests
     [Fact]
     public async Task HookFailuresAreLoggedNotThrown()
     {
-        var hooks = new InstallHooks(new FakeShare { Throw = true }, new FakeLoginItem());
+        var hooks = new InstallHooks(new FakeShare { Throw = true }, new FakeLoginItem(), TimeSpan.Zero);
         await hooks.AfterInstallAsync(@"C:\apps\current");
         await hooks.AfterUpdateAsync(@"C:\apps\current");
         await hooks.BeforeUninstallAsync();
+        await hooks.RefreshAsync(@"C:\apps\current", new Version(1, 0, 2, 0));
     }
 
+    static readonly Version App = new(1, 0, 2, 0);
+
+    [Theory]
+    [InlineData("1.0.1.0", true)]
+    [InlineData(null, true)]
+    [InlineData("1.0.2.0", false)]
+    [InlineData("1.0.3.0", false)]
+    public async Task StartReRegistersAStaleOrMissingPackage(string? registered, bool registers)
+    {
+        // A failed update-hook registration left the old package (Executable="Capture.exe"): shares were dropped.
+        var share = new FakeShare { Registered = registered is null ? null : Version.Parse(registered) };
+        await new InstallHooks(share, new FakeLoginItem()).RefreshAsync(@"C:\apps\current", App);
+        Assert.Equal(registers ? ["version", @"register C:\apps\current"] : ["version"], share.Calls);
+    }
+
+    [Fact]
+    public async Task UninstallRetriesTheRemovalOnce()
+    {
+        // A share in progress holds the package; the retry removes it once that's done.
+        var share = new FakeShare { FailRemovals = 1 };
+        await new InstallHooks(share, new FakeLoginItem(), TimeSpan.Zero).BeforeUninstallAsync();
+        Assert.Equal(["remove", "remove"], share.Calls);
+    }
 }
 
 public class VersionTests

@@ -261,13 +261,29 @@ public sealed partial class AppModel : ObservableObject
 
     /// <summary>
     /// Images from the Share window (already copied into <paramref name="inbox"/>): uploaded like a drop, with no
-    /// context (the app in front is the share window), then their copies deleted.
+    /// context (the app in front is the share window), then their copies deleted. Paths already being ingested
+    /// are skipped: a second launch can find a share in the inbox while its pipe delivery is still uploading.
+    /// Returns how many paths it took.
     /// </summary>
-    public async Task IngestSharedAsync(IReadOnlyList<string> paths, string inbox)
+    public async Task<int> IngestSharedAsync(IReadOnlyList<string> paths, string inbox)
     {
-        await IngestEntriesAsync([.. paths.Select(p => new DropEntry.File(p))], front: null);
-        ShareInbox.Remove(inbox, paths);
+        List<string> taken;
+        // File.Exists: a delivery that finished between the caller's Pending() and here has deleted its files.
+        lock (sharesInFlight) taken = [.. paths.Where(p => File.Exists(p) && sharesInFlight.Add(p))];
+        if (taken.Count == 0) return 0;
+        try
+        {
+            await IngestEntriesAsync([.. taken.Select(p => new DropEntry.File(p))], front: null);
+            ShareInbox.Remove(inbox, taken);
+        }
+        finally
+        {
+            lock (sharesInFlight) sharesInFlight.ExceptWith(taken);
+        }
+        return taken.Count;
     }
+
+    readonly HashSet<string> sharesInFlight = new(StringComparer.OrdinalIgnoreCase);
 
     Task IngestEntriesAsync(IReadOnlyList<DropEntry> entries, FrontApp? front) =>
         Task.Run(async () =>

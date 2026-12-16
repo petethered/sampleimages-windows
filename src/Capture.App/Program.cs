@@ -34,6 +34,7 @@ public static class Program
     static InstallHooks Hooks()
     {
         StartLog();
+        PackageIdentity.WarnIfPackaged(PackageIdentity.Current(), "a Velopack hook");
         return new(new ShareRegistration(), LoginItem.ForCurrentUser());
     }
 }

@@ -14,6 +14,7 @@
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <ApplicationIcon>..\Capture.App\Assets\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Capture.Core\Capture.Core.csproj" />
@@ -26,5 +27,7 @@
     <Compile Include="..\Capture.App\Platform\ShareHandoff.cs" Link="Shared\ShareHandoff.cs" />
     <Compile Include="..\Capture.App\Platform\ShareInbox.cs" Link="Shared\ShareInbox.cs" />
     <Compile Include="..\Capture.App\Platform\ShareReceiver.cs" Link="Shared\ShareReceiver.cs" />
+    <Compile Include="..\Capture.App\Platform\ShareFlow.cs" Link="Shared\ShareFlow.cs" />
+    <Compile Include="..\Capture.App\Platform\BreakawayProcess.cs" Link="Shared\BreakawayProcess.cs" />
   </ItemGroup>
 </Project>

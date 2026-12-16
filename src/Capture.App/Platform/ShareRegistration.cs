@@ -14,6 +14,8 @@ public sealed class ShareRegistration : IShareRegistration
     public const string PackageName = "com.meezer.capturesampleimages";
     /// <summary>The package file, next to Capture.exe in the install folder.</summary>
     public const string PackageFile = "Capture.Share.msix";
+    /// <summary>The certificate's subject, as in the package manifest and Capture.Share's app.manifest.</summary>
+    public const string Publisher = "CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US";
 
     /// <summary>
     /// Never deferred: a deferred registration loses its external location, so the next launch fails with
@@ -50,10 +52,18 @@ public sealed class ShareRegistration : IShareRegistration
         Log.Info("share target registered");
     }
 
+    public Version? RegisteredVersion()
+    {
+        var package = new PackageManager().FindPackagesForUser(string.Empty, PackageName, Publisher)
+            .Select(p => p.Id.Version).OrderByDescending(v => (v.Major, v.Minor, v.Build, v.Revision)).FirstOrDefault();
+        return package.Major == 0 && package.Minor == 0 && package.Build == 0 && package.Revision == 0
+            ? null : new Version(package.Major, package.Minor, package.Build, package.Revision);
+    }
+
     public async Task RemoveAsync()
     {
         var manager = new PackageManager();
-        foreach (var installed in manager.FindPackagesForUser(string.Empty).Where(p => p.Id.Name == PackageName).ToList())
+        foreach (var installed in manager.FindPackagesForUser(string.Empty, PackageName, Publisher).ToList())
             await manager.RemovePackageAsync(installed.Id.FullName);
     }
 }

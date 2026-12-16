@@ -1,15 +1,15 @@
-using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Capture.App.Platform;
 using Capture.Core;
 
 namespace Capture.Share;
 
 /// <summary>
-/// Started by the Share window. Copies what was shared into the app's inbox, then hands the paths to the
-/// running app over its pipe. If the app isn't running, it starts it; the app takes what's waiting in the
-/// inbox at start-up.
+/// Started by the Share window: <see cref="ShareFlow.RunAsync"/> copies what was shared into the app's inbox
+/// and hands it to the running app, or starts the app outside this package (<see cref="BreakawayProcess"/>).
+/// Says so when what was shared couldn't reach the app.
 /// </summary>
-public static class Program
+public static partial class Program
 {
     /// <summary>The app, beside this exe in the install folder.</summary>
     const string AppExe = "Capture.exe";
@@ -17,38 +17,30 @@ public static class Program
     [STAThread]
     public static void Main()
     {
-        var root = DataFolder.Root();
-        Directory.CreateDirectory(root);
-        Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
-
-        if (ShareActivation.Current() is not { } shared)
-        {
-            Log.Info("share: started without a share; nothing to do");
-            return;
-        }
-        var inbox = ShareInbox.For(root);
-        var paths = Task.Run(() => ShareReceiver.CollectAsync(shared, inbox)).GetAwaiter().GetResult();
-        if (paths.Count == 0) return;
-        if (Task.Run(() => ShareHandoff.TrySendAsync(ShareHandoff.PipeName, paths)).GetAwaiter().GetResult()) return;
-        StartApp();
-    }
-
-    /// <summary>
-    /// Through Explorer, so the app isn't a child of this process: a child would run inside the package
-    /// (with its identity), and the Velopack hooks it starts would too.
-    /// </summary>
-    static void StartApp()
-    {
-        var app = Path.Combine(AppContext.BaseDirectory, AppExe);
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { app }, UseShellExecute = false });
-            Log.Info("share: started the app to upload it");
+            var root = DataFolder.Root();
+            Directory.CreateDirectory(root);
+            Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
+            var shared = ShareActivation.Current();
+            if (shared is null) Log.Info("share: started without a share; nothing to do");
+            var outcome = Task.Run(() => ShareFlow.RunAsync(shared, ShareInbox.For(root),
+                paths => ShareHandoff.TrySendAsync(ShareHandoff.PipeName, paths),
+                () => BreakawayProcess.Start(Path.Combine(AppContext.BaseDirectory, AppExe), ShareFlow.AppArgument))).GetAwaiter().GetResult();
+            if (outcome == ShareOutcome.Started) Log.Info("share: started the app to upload it");
+            if (outcome == ShareOutcome.StartFailed) Tell(ShareFlow.StartFailedMessage);
         }
-        catch (System.ComponentModel.Win32Exception e)
+        catch (Exception e)
         {
-            // The images wait in the inbox; the app uploads them the next time it starts.
-            Log.Error("share: couldn't start the app: {E}", e);
+            Log.Error("share failed: {E}", e);
+            Tell(ShareFlow.FailedMessage);
         }
     }
+
+    const uint MbOk = 0x0, MbIconWarning = 0x30, MbSetForeground = 0x10000;
+
+    static void Tell(string message) => MessageBoxW(0, message, "SampleImages", MbOk | MbIconWarning | MbSetForeground);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBoxW(nint owner, string text, string caption, uint type);
 }

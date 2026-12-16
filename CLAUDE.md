@@ -164,7 +164,7 @@ What it does:
 
 **The share target** works only in an installed, signed copy: Windows accepts the share package only once it's signed, and its Publisher must match the certificate's subject exactly (`CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US`, also in `src\Capture.Share\app.manifest`). Only `Capture.Share.exe` carries the package identity: Velopack runs its hooks as `Capture.exe`, and a hook with the identity couldn't re-register the package on update (the relaunch failed with 0x80073CF9; found updating 1.0.0 to 1.0.1). A share starts `Capture.Share.exe` with a `ShareOperation`:
 1. It copies the images into `%LOCALAPPDATA%\Capture\share\<id>\`.
-2. It hands the paths to the running app over a current-user pipe, or starts `Capture.exe` through Explorer (so the app isn't a child inside the package), which picks them up from the inbox.
+2. It hands the paths to the running app over a current-user pipe, or starts `Capture.exe --share` with the desktop-app breakaway policy (`Platform\BreakawayProcess.cs`), so the app isn't a child inside the package; it picks them up from the inbox without opening the flyout. If that fails too, a message says the share will upload next time. `Capture.exe` and the hooks log a loud error if they ever run with the package identity (`PackageIdentity`), and at start an installed copy re-registers the share package if it's missing or older than the app.
 3. The running copy uploads them like a drop (no context), copies the links and deletes the copies.
 
 This was verified live on 2026-12-15, from Snipping Tool and Explorer.

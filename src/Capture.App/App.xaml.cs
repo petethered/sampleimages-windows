@@ -19,10 +19,22 @@ public partial class App : Application
 {
     const string InstanceName = @"Local\com.meezer.capturesampleimages";
     /// <summary>Set by a second launch: the running copy opens its flyout.</summary>
-    const string OpenSignal = @"Local\com.meezer.capturesampleimages.open";
+    internal const string OpenSignal = @"Local\com.meezer.capturesampleimages.open";
+    internal const string ShareSignal = @"Local\com.meezer.capturesampleimages.share";
+    /// <summary>A second launch from a share (<see cref="ShareFlow.AppArgument"/>) only asks the running copy to take the inbox.</summary>
+    internal const string RelaunchedArgument = "--relaunched";
+    /// <summary>
+    /// Started inside the share package (an old package whose Executable is Capture.exe): start again outside
+    /// it, once. From inside, the package can't be refreshed and the hooks would inherit the identity.
+    /// </summary>
+    internal static bool RelaunchOutsidePackage(string? identity, string[] args) => identity is not null && !args.Contains(RelaunchedArgument);
+    internal static string[] RelaunchArguments(string[] args) => [.. args, RelaunchedArgument];
+
+    internal static string SignalFor(string[] args) => args.Contains(ShareFlow.AppArgument) ? ShareSignal : OpenSignal;
 
     Mutex? instance;
     EventWaitHandle? openSignal;
+    EventWaitHandle? shareSignal;
     IDisposable? shareListener;
     HiddenWindow? hidden;
     GlobalHotkey? hotkey;
@@ -43,11 +55,18 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        var identity = PackageIdentity.Current();
+        if (RelaunchOutsidePackage(identity, e.Args)
+            && BreakawayProcess.Start(Environment.ProcessPath!, string.Join(' ', RelaunchArguments(e.Args))))
+        {
+            Shutdown();
+            return;
+        }
         instance = new Mutex(initiallyOwned: true, InstanceName, out var first);
         if (!first)
         {
-            // Already running: ask that copy to open its flyout, and leave.
-            if (EventWaitHandle.TryOpenExisting(OpenSignal, out var signal)) { signal.Set(); signal.Dispose(); }
+            // Already running: ask that copy to open its flyout (or, from a share, take the inbox), and leave.
+            if (EventWaitHandle.TryOpenExisting(SignalFor(e.Args), out var signal)) { signal.Set(); signal.Dispose(); }
             Shutdown();
             return;
         }
@@ -57,6 +76,7 @@ public partial class App : Application
         Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
         DispatcherUnhandledException += OnUnhandled;
         Log.Info("Capture {V} starting", Log.Public(typeof(App).Assembly.GetName().Version));
+        var packaged = PackageIdentity.WarnIfPackaged(identity, "the app");
 
         try
         {
@@ -74,6 +94,7 @@ public partial class App : Application
             }
             ListenForSecondLaunch();
             ListenForShares();
+            if (!packaged) RefreshSharePackage();
             if (e.Args.Contains("--open-flyout")) OpenFlyout();
             if (e.Args.Contains("--open-settings")) OpenSettings();
         }
@@ -117,8 +138,26 @@ public partial class App : Application
     void ListenForShares()
     {
         var inbox = ShareInbox.For(root);
+        try { ShareInbox.RemoveStalePartials(inbox, DateTime.UtcNow); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("old share folders not cleaned up: {E}", e); }
         shareListener = ShareHandoff.Listen(ShareHandoff.PipeName, inbox, paths => _ = model!.IngestSharedAsync(paths, inbox));
         IngestWaitingShares();
+    }
+
+    /// <summary>
+    /// In an installed copy, re-registers the share package if a failed update left it missing or older than
+    /// the app (<see cref="InstallHooks.RefreshAsync"/>). Dev builds have no package file beside the exe.
+    /// </summary>
+    static void RefreshSharePackage()
+    {
+        var dir = AppContext.BaseDirectory;
+        if (!File.Exists(Path.Combine(dir, ShareRegistration.PackageFile))) return;
+        var version = typeof(App).Assembly.GetName().Version ?? new Version(0, 0);
+        _ = Task.Run(async () =>
+        {
+            try { await new InstallHooks(new ShareRegistration(), LoginItem.ForCurrentUser()).RefreshAsync(dir, version); }
+            catch (Exception e) { Log.Error("share target not checked: {E}", e); }
+        });
     }
 
     /// <summary>Shares left in the inbox: at start-up, and when a share that couldn't reach the pipe launches us again.</summary>
@@ -132,13 +171,19 @@ public partial class App : Application
     void ListenForSecondLaunch()
     {
         openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal);
+        shareSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShareSignal);
+        WaitHandle[] signals = [openSignal, shareSignal];
         var thread = new Thread(() =>
         {
-            while (openSignal.WaitOne()) Dispatcher.BeginInvoke(() =>
+            while (true)
             {
-                if (flyout is { IsVisible: false }) flyout.Toggle();
-                IngestWaitingShares();
-            });
+                var opened = WaitHandle.WaitAny(signals) == 0;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (opened && flyout is { IsVisible: false }) flyout.Toggle();
+                    IngestWaitingShares();
+                });
+            }
         }) { IsBackground = true, Name = "second launch" };
         thread.Start();
     }

@@ -40,6 +40,19 @@ public static class ShareInbox
             if (folder is not null && Contains(inbox, folder)) TryDelete(folder);
     }
 
+    /// <summary>A share still being written after this long was abandoned (Capture.Share.exe killed mid-copy).</summary>
+    public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(10);
+
+    /// <summary>Deletes abandoned <see cref="PartialSuffix"/> folders; how many it deleted.</summary>
+    public static int RemoveStalePartials(string inbox, DateTime nowUtc)
+    {
+        if (!Directory.Exists(inbox)) return 0;
+        var stale = new DirectoryInfo(inbox).EnumerateDirectories("*" + PartialSuffix)
+            .Where(d => nowUtc - d.LastWriteTimeUtc > StaleAfter).ToList();
+        foreach (var folder in stale) TryDelete(folder.FullName);
+        return stale.Count(d => !Directory.Exists(d.FullName));
+    }
+
     internal static void TryDelete(string folder)
     {
         try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }

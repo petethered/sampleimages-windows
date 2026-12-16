@@ -27,6 +27,17 @@ function Test-ReleaseVersion([string]$New, [int]$LiveStatus, [string]$LiveBody =
 <# The installer's download name. Versioned, because installers are cached for good once uploaded. #>
 function Get-SetupName([string]$Version, [string]$Arch) { "${script:ProductName}-$Version-$Arch-Setup.exe" }
 
+<#
+  What the share package needs in the publish folder and isn't there: the share target's exe, dll, deps.json and runtimeconfig.json,
+  and the manifest's Executable. Both projects publish into one folder, so a missing file means the share
+  target would be registered but couldn't start.
+#>
+function Get-MissingShareFiles([string]$PublishDir, [string]$Manifest) {
+    $executable = ([xml](Get-Content $Manifest -Raw)).Package.Applications.Application.Executable
+    @('Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json', $executable) | Where-Object { $_ } | Select-Object -Unique |
+        Where-Object { -not (Test-Path (Join-Path $PublishDir $_)) }
+}
+
 <# latest-windows.json, which the web download page reads: version, publishedAt, and x64/arm64 { url, size }. #>
 function New-LatestJson([string]$Version, [long]$PublishedAt, [hashtable]$Assets) {
     [ordered]@{

@@ -44,6 +44,28 @@ Assert-That 'setup name is versioned' { (Get-SetupName -Version '1.2.3' -Arch 'a
 Assert-That 'releases go to sampleimages.com' { $script:DownloadSite -eq 'https://sampleimages.com/download' }
 Assert-That 'the installer and shortcut say SampleImages' { $script:ProductName -eq 'SampleImages' }
 
+$pub = Join-Path ([IO.Path]::GetTempPath()) "capture-pub-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory $pub | Out-Null
+$manifest = Join-Path $pub 'AppxManifest.xml'
+function Set-Executable([string]$Exe) {
+    Set-Content $manifest "<Package xmlns=`"http://schemas.microsoft.com/appx/manifest/foundation/windows10`"><Applications><Application Id=`"Capture`" Executable=`"$Exe`" /></Applications></Package>"
+}
+Set-Executable 'Capture.Share.exe'
+Assert-That 'a publish folder without the share target stops the release' {
+    $missing = @(Get-MissingShareFiles -PublishDir $pub -Manifest $manifest)
+    $need = 'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json'
+    @($need | Where-Object { $missing -notcontains $_ }).Count -eq 0
+}
+Assert-That 'a complete publish folder passes' {
+    'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json' | ForEach-Object { Set-Content (Join-Path $pub $_) 'x' }
+    @(Get-MissingShareFiles -PublishDir $pub -Manifest $manifest).Count -eq 0
+}
+Assert-That 'the manifest''s Executable must be in the publish folder' {
+    Set-Executable 'Other.exe'
+    @(Get-MissingShareFiles -PublishDir $pub -Manifest $manifest) -contains 'Other.exe'
+}
+Remove-Item $pub -Recurse -Force
+
 $signed = @(
     @{ File = 'a.exe'; ExitCode = 0; Signer = 'MEEZER LLC' },
     @{ File = 'b.dll'; ExitCode = 0; Signer = 'MEEZER LLC' }
