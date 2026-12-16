@@ -6,7 +6,7 @@ Source of truth for the values: `mac/Sources/Capture/DesignTokens.swift`. The la
 
 ## Tokens
 
-Put these in `UI/Tokens.xaml` as resources, and use them, not literals.
+Put these in `UI/Tokens.xaml` as resources, and use them, not literals. Colours (the accent too) live in `UI/Colors.Light.xaml` and `UI/Colors.Dark.xaml`, and windows always use them as `DynamicResource`, so a theme change restyles open windows.
 
 | Token | Value | Use |
 |---|---|---|
@@ -28,7 +28,12 @@ Put these in `UI/Tokens.xaml` as resources, and use them, not literals.
 | Settings | width 500, label column 132, tab 70×50, pane height 340 (fixed so tabs never resize the window), avatar 44 | |
 | Type | title 13 semibold; body 12; body strong 12 semibold; meta 11; section 11 semibold; settings header 15 semibold; settings body 13 | Segoe UI Variable |
 
-Follow the system light/dark theme (`AppsUseLightTheme`), and update live when it changes.
+Follow Windows, and update live when it changes (`UI/Theme.cs`):
+
+- **Light or dark** from `AppsUseLightTheme`. In dark mode, Settings and the welcome window get a dark title bar.
+- **Contrast themes** (Aquatic, Desert, Dusk, Night sky, or the user's own): only the theme's colours, nothing of ours, the accent included (`Theme.ContrastColors`). Text is WindowText on Window; the accent and selections are Highlight with HighlightText; links and accent text are HotTrack; disabled text is GrayText. Shapes that rely on a fill in light and dark (icon buttons, chips, the notice, rows on hover) get a WindowText outline (`Edge`), and hover and selection outline in Highlight.
+- **Every plain WPF control** (button, check box, text field, scroll bar, tooltip) has a themed style in `UI/Controls.xaml`. WPF's own look ignores dark mode and only half-follows a contrast theme. Keyboard focus shows a ring in `FocusRing`, only for keyboard use.
+- To check a theme without changing Windows, start the app with `CAPTURE_THEME` set to `light`, `dark` or `contrast` (the contrast mapping with this PC's colours).
 
 ## Flyout layout (top to bottom)
 

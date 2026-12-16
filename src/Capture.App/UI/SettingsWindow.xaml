@@ -19,6 +19,7 @@
             <BooleanToVisibilityConverter x:Key="BoolVisible" />
 
             <Style x:Key="Tab" TargetType="RadioButton">
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingVisual}" />
                 <Setter Property="Width" Value="70" />
                 <Setter Property="Height" Value="50" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -26,16 +27,19 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="Chrome" CornerRadius="{StaticResource RadiusControl}" Background="Transparent" Margin="2">
+                            <Border x:Name="Chrome" CornerRadius="{StaticResource RadiusControl}" Background="Transparent" Margin="2"
+                                    BorderBrush="Transparent" BorderThickness="1">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Control}" />
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeHover}" />
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource AccentWash}" />
-                                    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Selected}" />
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeSelected}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource OnSelected}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -44,18 +48,24 @@
             </Style>
 
             <Style x:Key="Segment" TargetType="RadioButton">
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingVisual}" />
                 <Setter Property="MinWidth" Value="56" />
                 <Setter Property="Height" Value="26" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="Chrome" CornerRadius="{StaticResource RadiusSmall}" Background="Transparent" Margin="2">
+                            <Border x:Name="Chrome" CornerRadius="{StaticResource RadiusSmall}" Background="Transparent" Margin="2"
+                                    BorderBrush="Transparent" BorderThickness="1">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0" />
                             </Border>
                             <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource EdgeHover}" />
+                                </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Surface}" />
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SegmentSelected}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource OnSegmentSelected}" />
                                     <Setter Property="FontWeight" Value="SemiBold" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
@@ -75,16 +85,6 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Margin" Value="0,4,0,0" />
-            </Style>
-            <Style TargetType="TextBox">
-                <Setter Property="Padding" Value="4,3" />
-                <Setter Property="Width" Value="260" />
-                <Setter Property="HorizontalAlignment" Value="Left" />
-            </Style>
-            <Style TargetType="PasswordBox">
-                <Setter Property="Padding" Value="4,3" />
-                <Setter Property="Width" Value="260" />
-                <Setter Property="HorizontalAlignment" Value="Left" />
             </Style>
             <Style x:Key="Row" TargetType="DockPanel">
                 <Setter Property="Margin" Value="0,0,0,14" />
@@ -124,8 +124,8 @@
                 </StackPanel.Visibility>
                 <DockPanel Margin="0,0,0,18">
                     <Grid Width="{StaticResource Avatar}" Height="{StaticResource Avatar}" DockPanel.Dock="Left" Margin="0,0,12,0">
-                        <Ellipse Fill="{StaticResource Accent}" />
-                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource OnAccent}" FontSize="18" FontWeight="SemiBold" Text="{Binding Initial}" />
+                        <Ellipse Fill="{DynamicResource Accent}" />
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource OnAccent}" FontSize="18" FontWeight="SemiBold" Text="{Binding Initial}" />
                     </Grid>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock FontSize="{StaticResource SettingsHeaderSize}" FontWeight="SemiBold" Text="{Binding AccountEmail}" TextTrimming="CharacterEllipsis" />
@@ -183,19 +183,19 @@
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Email" />
                     <Grid HorizontalAlignment="Left">
-                        <TextBox x:Name="EmailBox" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Email" />
+                        <TextBox x:Name="EmailBox" Width="260" HorizontalAlignment="Left" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Email" />
                         <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextSecondary}" Text="you@example.com"
                                    Visibility="{Binding Email, Converter={StaticResource Shown}, ConverterParameter=invert}" />
                     </Grid>
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Password" />
-                    <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" AutomationProperties.Name="Password" />
+                    <PasswordBox x:Name="PasswordBox" Width="260" HorizontalAlignment="Left" PasswordChanged="OnPasswordChanged" AutomationProperties.Name="Password" />
                 </DockPanel>
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="This PC" />
                     <StackPanel>
-                        <TextBox Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="This PC" />
+                        <TextBox Width="260" HorizontalAlignment="Left" Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="This PC" />
                         <TextBlock Style="{StaticResource Hint}" Text="{x:Static vm:SettingsViewModel.DeviceHint}" />
                     </StackPanel>
                 </DockPanel>
@@ -219,7 +219,7 @@
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Screenshot folder" />
                     <StackPanel>
-                        <Border HorizontalAlignment="Left" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource Control}">
+                        <Border HorizontalAlignment="Left" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource Control}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="Folder" Content="Auto" IsChecked="{Binding FolderWatch, Converter={StaticResource Is}, ConverterParameter=Auto}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="Folder" Content="On" IsChecked="{Binding FolderWatch, Converter={StaticResource Is}, ConverterParameter=On}" />
@@ -236,7 +236,8 @@
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Margin="0,0,6,6" Padding="8,2,2,2" CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}">
+                                    <Border Margin="0,0,6,6" Padding="8,2,2,2" CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}"
+                                            BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock FontSize="{StaticResource MetaSize}" VerticalAlignment="Center" Text="{Binding Name}" />
                                             <TextBlock FontSize="{StaticResource MetaSize}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" Text="{Binding Note}"
@@ -286,7 +287,7 @@
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="It copies" />
                     <StackPanel>
-                        <Border HorizontalAlignment="Left" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource Control}">
+                        <Border HorizontalAlignment="Left" CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource Control}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="Copies" Content="Link" IsChecked="{Binding ItCopies, Converter={StaticResource Is}, ConverterParameter=DefaultLink}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="Copies" Content="Share link" IsChecked="{Binding ItCopies, Converter={StaticResource Is}, ConverterParameter=ShareLink}" />

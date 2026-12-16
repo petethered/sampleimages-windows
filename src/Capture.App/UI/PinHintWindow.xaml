@@ -22,18 +22,18 @@
                         <TextBlock Margin="4" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource TextSecondary}" Text="&#xE701;" />
                         <TextBlock Margin="4" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource TextSecondary}" Text="&#xE702;" />
                         <Grid Margin="2">
-                            <Rectangle RadiusX="4" RadiusY="4" Stroke="{StaticResource Accent}" StrokeThickness="1" StrokeDashArray="2 2" />
-                            <TextBlock Margin="3,2" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource Accent}" Text="&#xE722;" />
+                            <Rectangle RadiusX="4" RadiusY="4" Stroke="{DynamicResource AccentText}" StrokeThickness="1" StrokeDashArray="2 2" />
+                            <TextBlock Margin="3,2" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource AccentText}" Text="&#xE722;" />
                         </Grid>
                     </WrapPanel>
                 </Border>
                 <!-- Arrow from the overflow to the taskbar -->
-                <Path Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeDashArray="3 2" Data="M 238,62 C 252,84 258,96 266,108" />
-                <Path Fill="{StaticResource Accent}" Data="M 268,114 L 261,104 L 273,105 Z" />
+                <Path Stroke="{DynamicResource AccentText}" StrokeThickness="2" StrokeDashArray="3 2" Data="M 238,62 C 252,84 258,96 266,108" />
+                <Path Fill="{DynamicResource AccentText}" Data="M 268,114 L 261,104 L 273,105 Z" />
                 <!-- Taskbar -->
                 <Border Canvas.Left="0" Canvas.Top="110" Width="392" Height="40" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" />
                 <TextBlock Canvas.Left="190" Canvas.Top="121" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource Text}" Text="&#xE70E;" />
-                <TextBlock Canvas.Left="262" Canvas.Top="120" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{StaticResource Accent}" Text="&#xE722;" />
+                <TextBlock Canvas.Left="262" Canvas.Top="120" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentText}" Text="&#xE722;" />
                 <TextBlock Canvas.Left="292" Canvas.Top="120" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource TextSecondary}" Text="&#xE767;" />
                 <TextBlock Canvas.Left="318" Canvas.Top="116" FontSize="10" Foreground="{DynamicResource Text}" TextAlignment="Right" Text="9:57 AM&#x0a;12/14/2026" />
                 <TextBlock Canvas.Left="150" Canvas.Top="82" FontSize="10" Foreground="{DynamicResource TextSecondary}" Text="^ shows hidden icons" />

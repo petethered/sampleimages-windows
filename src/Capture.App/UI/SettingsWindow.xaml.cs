@@ -13,6 +13,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(SettingsViewModel model)
     {
         InitializeComponent();
+        Theme.FollowTitleBar(this);
         this.model = model;
         DataContext = model;
         Activated += (_, _) => model.Reload();

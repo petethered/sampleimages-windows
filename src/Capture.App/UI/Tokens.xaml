@@ -1,13 +1,8 @@
-<!-- Design tokens (windows/docs/DESIGN.md). Use these, not literals. Colours are in Colors.Light/Dark.xaml. -->
+<!-- Design tokens (windows/docs/DESIGN.md). Use these, not literals. Colours, the accent included, are in Colors.Light/Dark.xaml
+     and Theme.ContrastColors, and are always used as DynamicResource so a theme change reaches open windows. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
-    <Color x:Key="AccentColor">#D9542B</Color>
-    <SolidColorBrush x:Key="Accent" Color="{StaticResource AccentColor}" />
-    <SolidColorBrush x:Key="AccentWash" Color="#1FD9542B" />
-    <SolidColorBrush x:Key="AccentDisabled" Color="#66D9542B" />
-    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
-
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 

@@ -18,15 +18,6 @@ public sealed class NullToCollapsed : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
-/// <summary>A status tone → its theme brush (Ok, Busy, Problem).</summary>
-public sealed class ToneToBrush : IValueConverter
-{
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Application.Current?.TryFindResource(value is StatusTone tone ? tone.ToString() : "TextSecondary");
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-}
-
 /// <summary>An enum value equals the parameter (by name) → true; setting true picks that value.</summary>
 public sealed class EnumEquals : IValueConverter
 {

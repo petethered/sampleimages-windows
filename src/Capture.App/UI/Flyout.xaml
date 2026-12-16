@@ -15,12 +15,29 @@
                 <ResourceDictionary Source="Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <ui:NullToCollapsed x:Key="Shown" />
-            <ui:ToneToBrush x:Key="ToneBrush" />
             <BooleanToVisibilityConverter x:Key="BoolVisible" />
+
+            <!-- A status in its tone's colour, looked up live so a theme change recolours it. -->
+            <Style x:Key="ToneText" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tone}" Value="Ok"><Setter Property="Foreground" Value="{DynamicResource Ok}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Busy"><Setter Property="Foreground" Value="{DynamicResource Busy}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Problem"><Setter Property="Foreground" Value="{DynamicResource Problem}" /></DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="RowToneRun" TargetType="Run">
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding RowTone}" Value="Ok"><Setter Property="Foreground" Value="{DynamicResource Ok}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding RowTone}" Value="Busy"><Setter Property="Foreground" Value="{DynamicResource Busy}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding RowTone}" Value="Problem"><Setter Property="Foreground" Value="{DynamicResource Problem}" /></DataTrigger>
+                </Style.Triggers>
+            </Style>
 
             <!-- Status, or the reason in red plus Retry. -->
             <DataTemplate x:Key="Status" DataType="{x:Type vm:CaptureItemViewModel}">
-                <TextBlock FontSize="{StaticResource MetaSize}" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding StatusText}" />
+                <TextBlock FontSize="{StaticResource MetaSize}" Style="{StaticResource ToneText}" Text="{Binding StatusText}" />
             </DataTemplate>
 
             <!-- The latest capture, large. -->
@@ -40,7 +57,8 @@
                                 <Image Source="{Binding Hero}" Stretch="UniformToFill" />
                             </Border>
                             <Border Visibility="{Binding CopiedImage, Converter={StaticResource BoolVisible}}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    CornerRadius="12" Padding="12,5" Background="{DynamicResource HudBackground}">
+                                    CornerRadius="12" Padding="12,5" Background="{DynamicResource HudBackground}"
+                                    BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                                 <TextBlock FontWeight="SemiBold" Text="Copied" />
                             </Border>
                         </Grid>
@@ -57,7 +75,7 @@
                     <StackPanel Visibility="{Binding FailureText, Converter={StaticResource Shown}}" Margin="0,4,0,0">
                         <TextBlock Foreground="{DynamicResource Problem}" Text="{Binding FailureText}" TextWrapping="Wrap" MaxHeight="48" />
                         <Button Style="{StaticResource TextButton}" Padding="0,2" HorizontalAlignment="Left" Content="Retry"
-                                Foreground="{StaticResource Accent}" Command="{Binding RetryCommand}"
+                                Foreground="{DynamicResource AccentText}" Command="{Binding RetryCommand}"
                                 Visibility="{Binding CanRetry, Converter={StaticResource BoolVisible}}" />
                     </StackPanel>
                     <DockPanel Margin="0,10,0,0">
@@ -102,7 +120,7 @@
             <DataTemplate x:Key="Row" DataType="{x:Type vm:CaptureItemViewModel}">
                 <DockPanel Height="{StaticResource RowHeight}" Margin="12,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource TextButton}" Content="Retry" Foreground="{StaticResource Accent}" VerticalAlignment="Center"
+                        <Button Style="{StaticResource TextButton}" Content="Retry" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center"
                                 Command="{Binding RetryCommand}" Visibility="{Binding CanRetry, Converter={StaticResource BoolVisible}}" />
                         <Button Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="Copy for AI paste" AutomationProperties.Name="Copy for AI paste"
                                 IsEnabled="{Binding LinksEnabled}" Command="{Binding CopyAiPasteCommand}">
@@ -158,7 +176,7 @@
                                 <TextBlock FontSize="{StaticResource MetaSize}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding RelativeTime, Mode=OneWay}" />
                                     <Run Text="·" />
-                                    <Run Foreground="{Binding RowTone, Converter={StaticResource ToneBrush}}" Text="{Binding RowStatus, Mode=OneWay}" />
+                                    <Run Style="{StaticResource RowToneRun}" Text="{Binding RowStatus, Mode=OneWay}" />
                                 </TextBlock>
                             </StackPanel>
                         </DockPanel>
@@ -178,7 +196,7 @@
             <!-- Header -->
             <DockPanel Margin="12,10,12,8">
                 <Grid DockPanel.Dock="Right" Width="180">
-                    <Border CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}" />
+                    <Border CornerRadius="{StaticResource RadiusSmall}" Background="{DynamicResource Control}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" />
                     <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="11"
                                Foreground="{DynamicResource TextSecondary}" Text="&#xE721;" />
                     <TextBox x:Name="Search" Margin="24,0,4,0" Padding="0,4" BorderThickness="0" Background="Transparent"
@@ -192,12 +210,13 @@
 
             <!-- One notice -->
             <Border Visibility="{Binding Notice, Converter={StaticResource Shown}}" Margin="12,0,12,8" Padding="10,8"
-                    CornerRadius="{StaticResource RadiusControl}" Background="{StaticResource AccentWash}">
+                    CornerRadius="{StaticResource RadiusControl}" Background="{DynamicResource AccentWash}"
+                    BorderBrush="{DynamicResource Edge}" BorderThickness="1">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Foreground="{StaticResource Accent}" FontWeight="SemiBold"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Foreground="{DynamicResource AccentText}" FontWeight="SemiBold"
                             Content="{Binding Notice.ActionLabel}" Click="OnNoticeAction" VerticalAlignment="Center"
                             Visibility="{Binding Notice.ActionLabel, Converter={StaticResource Shown}}" />
-                    <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="!" VerticalAlignment="Top" />
+                    <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" FontWeight="Bold" Foreground="{DynamicResource AccentText}" Text="!" VerticalAlignment="Top" />
                     <TextBlock Text="{Binding Notice.Text}" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
@@ -225,15 +244,17 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Wash" Background="Transparent">
+                                    <Border x:Name="Wash" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
                                         <ContentPresenter />
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Wash" Property="Background" Value="{DynamicResource Control}" />
+                                            <Setter TargetName="Wash" Property="BorderBrush" Value="{DynamicResource EdgeHover}" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Wash" Property="Background" Value="{StaticResource AccentWash}" />
+                                            <Setter TargetName="Wash" Property="Background" Value="{DynamicResource RowSelected}" />
+                                            <Setter TargetName="Wash" Property="BorderBrush" Value="{DynamicResource EdgeSelected}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -256,9 +277,9 @@
         </StackPanel>
             <!-- Shown while something droppable hovers over the flyout. -->
             <Border x:Name="DropOverlay" Visibility="Collapsed" CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource Surface}"
-                    BorderBrush="{StaticResource Accent}" BorderThickness="2" IsHitTestVisible="False">
+                    BorderBrush="{DynamicResource Accent}" BorderThickness="2" IsHitTestVisible="False">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{StaticResource Accent}" Text="&#xE898;" />
+                    <TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{DynamicResource AccentText}" Text="&#xE898;" />
                     <TextBlock HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="{StaticResource TitleSize}" FontWeight="SemiBold" Text="Drop here to upload" />
                 </StackPanel>
             </Border>

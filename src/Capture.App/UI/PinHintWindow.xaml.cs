@@ -13,6 +13,7 @@ public partial class PinHintWindow : Window
     public PinHintWindow(Action signIn)
     {
         InitializeComponent();
+        Theme.FollowTitleBar(this);
         this.signIn = signIn;
     }
 
