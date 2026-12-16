@@ -15,6 +15,19 @@ public sealed class ShareRegistration : IShareRegistration
     /// <summary>The package file, next to Capture.exe in the install folder.</summary>
     public const string PackageFile = "Capture.Share.msix";
 
+    /// <summary>
+    /// Never deferred: a deferred registration loses its external location, so the next launch fails with
+    /// 0x80073CF9 and the app won't start. The update hook runs as Capture.exe, which carries the old
+    /// package's identity, and Velopack has closed every other copy by then. So Windows closes the hook and
+    /// registers at once; Velopack then starts the app under the new identity.
+    /// </summary>
+    internal static AddPackageOptions Options(string installDir) => new()
+    {
+        ExternalLocationUri = new Uri(installDir),
+        ForceUpdateFromAnyVersion = true,
+        ForceAppShutdown = true,
+    };
+
     public async Task RegisterAsync(string installDir)
     {
         var package = Path.Combine(installDir, PackageFile);
@@ -23,16 +36,10 @@ public sealed class ShareRegistration : IShareRegistration
             Log.Info("share target: no package in this build");
             return;
         }
-        var options = new AddPackageOptions
-        {
-            ExternalLocationUri = new Uri(installDir),
-            ForceUpdateFromAnyVersion = true,
-            // The update hook runs as Capture.exe, which carries this package's identity: without this the
-            // re-registration fails with "in use" (0x80073D02). Windows finishes it once that process exits.
-            DeferRegistrationWhenPackagesAreInUse = true,
-        };
+        // Logged first: when the hook carries the package's identity, Windows closes it before the result.
+        Log.Info("share target: registering");
         Windows.Management.Deployment.DeploymentResult result;
-        try { result = await new PackageManager().AddPackageByUriAsync(new Uri(package), options); }
+        try { result = await new PackageManager().AddPackageByUriAsync(new Uri(package), Options(installDir)); }
         catch (Exception e)
         {
             // The HRESULT says why (0x80073CFB: this version is already registered with other contents).
@@ -44,7 +51,7 @@ public sealed class ShareRegistration : IShareRegistration
             Log.Error("share package not registered: 0x{Code}", Log.Public(error.HResult.ToString("X8")));
             throw error;
         }
-        Log.Info(result.IsRegistered ? "share target registered" : "share target registered once Capture quits");
+        Log.Info("share target registered");
     }
 
     public async Task RemoveAsync()

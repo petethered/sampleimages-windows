@@ -229,3 +229,19 @@ public class SharePackageTests
         foreach (var ext in ImageFiles.Extensions) Assert.Contains(ext, types);
     }
 }
+
+public class ShareRegistrationOptionsTests
+{
+    [Fact]
+    public void RegistrationIsNeverDeferred()
+    {
+        // A deferred registration loses its external location: the next launch fails with 0x80073CF9 and the
+        // app won't start (seen updating 1.0.0 to 1.0.1). The hook is the only process using the package by
+        // then, so Windows closes it and registers at once.
+        var options = ShareRegistration.Options(@"C:\Apps\Capture\current");
+        Assert.False(options.DeferRegistrationWhenPackagesAreInUse);
+        Assert.True(options.ForceAppShutdown);
+        Assert.True(options.ForceUpdateFromAnyVersion);
+        Assert.Equal(new Uri(@"C:\Apps\Capture\current"), options.ExternalLocationUri);
+    }
+}
