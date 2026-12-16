@@ -157,3 +157,11 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
   - With the app running: the link was copied.
   - With the app closed: Capture.Share started it with no flyout, it uploaded and copied the link, and the started app has no package identity (`GetPackageFullName` = 15700).
   - Test captures deleted; the test device was revoked and the app signed out.
+
+## 6. Themes (release 1.0.3)
+
+**Why:** in dark mode and contrast themes, Settings and the tray window were hard or impossible to read. 1.0.3 follows the Windows theme (light, dark and contrast), live. No API or web change.
+
+**Hand-off:** as before, the GitHub release `windows-v1.0.3` (11 files, 30 signatures verified as MEEZER LLC, built from 3024b74); the Mac session runs `web/bin/publish-windows.sh 1.0.3`.
+
+**Status (2026-12-16): handed off.**
