@@ -100,4 +100,17 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 **Hand-off:** as before, the GitHub release `windows-v1.0.1`; the Mac session runs `web/bin/publish-windows.sh 1.0.1`, which takes either installer prefix (`--dry-run` checks a release without uploading; `web/bin/test-publish-windows.sh` covers both prefixes).
 
-**Status (2026-12-15): waiting on the Windows agent.** Server side is live (both feed addresses answer; `publish-windows.sh` accepts the new names).
+**Status (2026-12-15): handed off.** GitHub release `windows-v1.0.1` (11 files, 30 signatures verified as MEEZER LLC; installers `SampleImages-1.0.1-x64-Setup.exe` and `SampleImages-1.0.1-arm64-Setup.exe`). Run `web/bin/publish-windows.sh 1.0.1`. Commits cefab74 (the rebrand), d3c58f2 and bc36e8f (the update fix below).
+
+- **Update from 1.0.0, checked on the PC.** Clean 1.0.0 from its real Setup, signed in as test@example.com, "Open Capture at login" on. Then Velopack applied 1.0.1 and restarted it in 2 s.
+  - Start menu: Velopack **renamed** `Capture.lnk` to `SampleImages.lnk` (same target, `current\Capture.exe`). No old shortcut is left, so there's nothing to remove.
+  - It also adds a `SampleImages.exe` launcher stub in the install folder beside the old `Capture.exe` stub. Both start the app.
+  - Sign-in kept (`/api/me` answers for test@example.com).
+  - "Open SampleImages at login" still on: the Run value (`Capture`) still points at `current\Capture.exe`, which is now 1.0.1.
+  - The exe's product name and description say SampleImages.
+- **Sharing still works.** Explorer → Share → SampleImages uploads and copies the link when the app is running, and starts the app when it isn't.
+- **Fixed before handing over.** The first 1.0.1 build updated 1.0.0, then failed to restart with Windows error 0x80073CF9.
+  - Cause: Velopack's update hook runs as `Capture.exe`, which carried the share package's identity. So re-registering the package was either deferred or blocked by the hook itself, and the relaunch raced it.
+  - Fix: the identity moved to a small share-only exe, `Capture.Share.exe` (`windows/src/Capture.Share`). `Capture.exe` and its hooks now have none, so the registration completes at once.
+  - This is a change to the "Keep, on purpose" list: `app.manifest`'s `applicationId` now lives in `Capture.Share`'s manifest. The package ID, the package's `Application Id` and everything else on the list are unchanged.
+
