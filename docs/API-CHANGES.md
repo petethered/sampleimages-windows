@@ -164,4 +164,4 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 **Hand-off:** as before, the GitHub release `windows-v1.0.3` (11 files, 30 signatures verified as MEEZER LLC, built from 3024b74); the Mac session runs `web/bin/publish-windows.sh 1.0.3`.
 
-**Status (2026-12-16): handed off.**
+**Status (2026-12-16): live.** `web/bin/publish-windows.sh 1.0.3` published GitHub release `windows-v1.0.3` (built from 3024b74): `https://sampleimages.com/download/latest-windows.json` says 1.0.3; `SampleImages-1.0.3-x64-Setup.exe` (82954752 bytes) and `SampleImages-1.0.3-arm64-Setup.exe` (76239248 bytes) answer 200; the Velopack feed lists 1.0.3 at sampleimages.com/download/windows/ and at capture.sampleimages.com/download/windows/ (for installed 1.0.0 copies), x64 and arm64.
