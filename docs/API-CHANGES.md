@@ -135,4 +135,25 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 **Hand-off:** as before, the GitHub release `windows-v1.0.2`; the Mac session runs `web/bin/publish-windows.sh 1.0.2`. Before handing over, update an installed 1.0.1 to 1.0.2 on the PC, and share from Explorer with the app running and with it closed.
 
-**Status (2026-12-15): waiting on the Windows agent.**
+**Status (2026-12-15): handed off.** GitHub release `windows-v1.0.2` (11 files, 30 signatures verified as MEEZER LLC; installers `SampleImages-1.0.2-x64-Setup.exe` and `SampleImages-1.0.2-arm64-Setup.exe`), built from commit 87cf350. Run `web/bin/publish-windows.sh 1.0.2`.
+
+- **All 8 points done, test first.** `check.ps1`: 563 passed, 0 failed (16 skipped as before); `test-release.ps1` 18/18.
+  - 1: `Platform/BreakawayProcess.cs` starts Capture.exe with the desktop-app breakaway policy. `PackageIdentity` makes Capture.exe and the hooks log an error if they ever have an identity.
+  - 2: at start, an installed copy re-registers the share package if it's missing or older than the app (`InstallHooks.RefreshAsync`).
+  - 3: Capture.Share's `Main` is now `ShareFlow.RunAsync`, wrapped in a try/catch. If the share can't reach the app, a message says "Couldn't open SampleImages. What you shared will upload the next time you open it."
+  - 4: AppModel keeps a set of in-flight shares.
+  - 5: `.partial` folders older than 10 minutes are deleted at start.
+  - 6: uninstall retries the removal once after 2 s.
+  - 7: `release.ps1` stops before makeappx if Capture.Share's exe, dll, deps.json, runtimeconfig.json or the manifest's `Executable` is missing (`Get-MissingShareFiles`). The optional overwrite warning was skipped.
+  - 8: a share starts the app with `--share`, which never opens the flyout.
+- **Found by our own review and fixed:**
+  - The breakaway isn't documented clearly enough to rely on, so Capture.Share starts the app paused and checks that it has no package before letting it run. If it does have one, Capture.Share ends it and starts it through Explorer instead.
+  - Point 2 couldn't work if an old package had started the app inside it, so the app now restarts itself once outside the package first.
+  - Startup no longer fails if the stale-folder cleanup or the re-register throws.
+- **Update from 1.0.1, checked on the PC.**
+  - Velopack applied 1.0.2 to the installed 1.0.1 and restarted it. The hooks went through, and the share package is now 1.0.2.0.
+  - No identity error was logged, and the app stayed signed in as test@example.com.
+- **Sharing from Explorer works.**
+  - With the app running: the link was copied.
+  - With the app closed: Capture.Share started it with no flyout, it uploaded and copied the link, and the started app has no package identity (`GetPackageFullName` = 15700).
+  - Test captures deleted; the test device was revoked and the app signed out.
