@@ -135,7 +135,7 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 **Hand-off:** as before, the GitHub release `windows-v1.0.2`; the Mac session runs `web/bin/publish-windows.sh 1.0.2`. Before handing over, update an installed 1.0.1 to 1.0.2 on the PC, and share from Explorer with the app running and with it closed.
 
-**Status (2026-12-15): handed off.** GitHub release `windows-v1.0.2` (11 files, 30 signatures verified as MEEZER LLC; installers `SampleImages-1.0.2-x64-Setup.exe` and `SampleImages-1.0.2-arm64-Setup.exe`), built from commit 87cf350. Run `web/bin/publish-windows.sh 1.0.2`.
+**Status (2026-12-15): live.** `web/bin/publish-windows.sh 1.0.2` published GitHub release `windows-v1.0.2` (built from 87cf350): `https://sampleimages.com/download/latest-windows.json` says 1.0.2; `SampleImages-1.0.2-x64-Setup.exe` (82950760 bytes) and `SampleImages-1.0.2-arm64-Setup.exe` (76235288 bytes) answer 200 at full size; the Velopack feed lists 1.0.2 at sampleimages.com/download/windows/ and at capture.sampleimages.com/download/windows/ (for installed 1.0.0 copies), x64 and arm64.
 
 - **All 8 points done, test first.** `check.ps1`: 563 passed, 0 failed (16 skipped as before); `test-release.ps1` 18/18.
   - 1: `Platform/BreakawayProcess.cs` starts Capture.exe with the desktop-app breakaway policy. `PackageIdentity` makes Capture.exe and the hooks log an error if they ever have an identity.
