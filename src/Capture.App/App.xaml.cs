@@ -37,9 +37,8 @@ public partial class App : Application
     internal const string ProductName = "SampleImages";
     internal const string StartFailedMessage = "SampleImages couldn't start. Restart your PC and try again; if it keeps happening, reinstall SampleImages.";
 
-    /// <summary>%LOCALAPPDATA%\Capture, or CAPTURE_DATA_DIR (development only, to run against a scratch folder).</summary>
-    public static string DataRoot() =>
-        Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR") is { Length: > 0 } dev ? dev : LocalStore.DefaultRoot;
+    /// <summary>See <see cref="DataFolder.Root"/>.</summary>
+    public static string DataRoot() => DataFolder.Root();
 
     protected override async void OnStartup(StartupEventArgs e)
     {

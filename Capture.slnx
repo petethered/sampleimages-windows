@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Capture.Core/Capture.Core.csproj" />
     <Project Path="src/Capture.App/Capture.App.csproj" />
+    <Project Path="src/Capture.Share/Capture.Share.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Capture.Core.Tests/Capture.Core.Tests.csproj" />

@@ -18,25 +18,15 @@ public static class Program
             .OnBeforeUninstallFastCallback(_ => Hooks().BeforeUninstallAsync().GetAwaiter().GetResult())
             .Run();
 
-        // The Share window started us: copy what was shared, then hand it to the running copy if there is
-        // one. Otherwise carry on as the app, which picks the files up from the share inbox at start-up.
-        if (ShareActivation.Current() is { } shared)
-        {
-            StartLog();
-            var inbox = ShareInbox.For(App.DataRoot());
-            var paths = Task.Run(() => ShareReceiver.CollectAsync(shared, inbox)).GetAwaiter().GetResult();
-            if (paths.Count == 0 || Task.Run(() => ShareHandoff.TrySendAsync(ShareHandoff.PipeName, paths)).GetAwaiter().GetResult()) return;
-        }
-
         var app = new App();
         app.InitializeComponent();
         app.Run();
     }
 
-    /// <summary>The hooks and a share launch run without the WPF app, so they start the log themselves.</summary>
+    /// <summary>The hooks run without the WPF app, so they start the log themselves.</summary>
     static void StartLog()
     {
-        var root = App.DataRoot();
+        var root = DataFolder.Root();
         Directory.CreateDirectory(root);
         Capture.Core.Log.Sink = new FileLogSink(Path.Combine(root, "logs"), TimeProvider.System);
     }

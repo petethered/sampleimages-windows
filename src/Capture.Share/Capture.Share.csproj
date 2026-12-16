@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The share target: the only exe with the share package's identity (app.manifest). The Share window starts
+    it; it copies what was shared into the app's inbox and hands it to Capture.exe. Kept apart so Capture.exe,
+    and the Velopack hooks it runs, never carry the identity: a hook that did couldn't re-register the
+    package on update (API-CHANGES.md item 4).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Capture.Share</RootNamespace>
+    <AssemblyName>Capture.Share</AssemblyName>
+    <AssemblyTitle>SampleImages</AssemblyTitle>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <ApplicationIcon>..\Capture.App\Assets\AppIcon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Capture.Core\Capture.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The same files the app compiles, so both sides agree on the inbox, the pipe and the log. -->
+    <Compile Include="..\Capture.App\Platform\DataFolder.cs" Link="Shared\DataFolder.cs" />
+    <Compile Include="..\Capture.App\Platform\FileLogSink.cs" Link="Shared\FileLogSink.cs" />
+    <Compile Include="..\Capture.App\Platform\ISharedData.cs" Link="Shared\ISharedData.cs" />
+    <Compile Include="..\Capture.App\Platform\ShareHandoff.cs" Link="Shared\ShareHandoff.cs" />
+    <Compile Include="..\Capture.App\Platform\ShareInbox.cs" Link="Shared\ShareInbox.cs" />
+    <Compile Include="..\Capture.App\Platform\ShareReceiver.cs" Link="Shared\ShareReceiver.cs" />
+  </ItemGroup>
+</Project>

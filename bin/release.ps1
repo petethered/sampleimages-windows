@@ -102,9 +102,13 @@ $assets = @{}
 foreach ($arch in $archs) {
     $publish = Join-Path $work "$arch\publish"
     Write-Step "publishing $arch (self-contained)"
-    dotnet publish (Join-Path $win 'src\Capture.App') -c Release -r "win-$arch" --self-contained true -o $publish `
-        -p:DebugType=None -p:DebugSymbols=false -nologo -v:quiet *> (Join-Path $work "$arch-publish.log")
-    if ($LASTEXITCODE -ne 0) { Stop-Release "publish $arch failed, see windows\artifacts\release\$arch-publish.log" }
+    # The share target first, then the app into the same folder: the runtime files they share are identical,
+    # and each exe keeps its own deps.json and runtimeconfig.json.
+    foreach ($project in 'Capture.Share', 'Capture.App') {
+        dotnet publish (Join-Path $win "src\$project") -c Release -r "win-$arch" --self-contained true -o $publish `
+            -p:DebugType=None -p:DebugSymbols=false -nologo -v:quiet *> (Join-Path $work "$arch-publish-$project.log")
+        if ($LASTEXITCODE -ne 0) { Stop-Release "publish $project $arch failed, see windows\artifacts\release\$arch-publish-$project.log" }
+    }
     Write-Ok "published $arch"
 
     Write-Step "packing the share package ($arch)"
@@ -115,17 +119,17 @@ foreach ($arch in $archs) {
     $msix = Join-Path $publish 'Capture.Share.msix'
     & $makeappx pack /d $stage /p $msix /nv /o *> (Join-Path $work "$arch-makeappx.log")
     if ($LASTEXITCODE -ne 0) { Stop-Release "makeappx failed, see windows\artifacts\release\$arch-makeappx.log" }
-    # The package's logos, also beside Capture.exe: a package with external location may read them there.
+    # The package's logos, also beside Capture.Share.exe: a package with external location may read them there.
     Copy-Item (Join-Path $stage 'Assets') (Join-Path $publish 'Assets') -Recurse -Force
     Write-Ok "Capture.Share.msix ($arch)"
 
-    $ours = 'Capture.exe', 'Capture.dll', 'Capture.Core.dll', 'Capture.Share.msix' | ForEach-Object { Join-Path $publish $_ }
+    $ours = 'Capture.exe', 'Capture.dll', 'Capture.Core.dll', 'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.msix' | ForEach-Object { Join-Path $publish $_ }
     if ($DryRun) { Write-Warn "not signing $arch (dry run)" }
     else {
         Write-Step "signing our files ($arch)"
         pwsh -NoProfile -File (Join-Path $PSScriptRoot 'sign.ps1') @ours *> (Join-Path $work "$arch-sign.log")
         if ($LASTEXITCODE -ne 0) { Stop-Release "signing $arch failed, see windows\artifacts\release\$arch-sign.log" }
-        Write-Ok "signed Capture.exe, Capture.dll, Capture.Core.dll and the share package ($arch)"
+        Write-Ok "signed Capture.exe, Capture.Share.exe, their DLLs and the share package ($arch)"
     }
     $ours | ForEach-Object { $verifyList.Add($_) }
 

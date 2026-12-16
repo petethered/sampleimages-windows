@@ -46,7 +46,7 @@ It then checks each file with `signtool verify /pa /v`, and that the signing cer
 ## What gets signed (Phase 5)
 
 `bin\release.ps1` does all of it (windows/CLAUDE.md, Releasing):
-- `Capture.exe`, `Capture.dll`, `Capture.Core.dll` and the share package `Capture.Share.msix` are signed with `sign.ps1` before `vpk pack`.
+- `Capture.exe`, `Capture.dll`, `Capture.Core.dll`, the share target `Capture.Share.exe` and `Capture.Share.dll`, and the share package `Capture.Share.msix` are signed with `sign.ps1` before `vpk pack`.
 - `Setup.exe`, `Update.exe` and Velopack's own DLLs are signed by `vpk pack --signParams`, with the same signtool arguments. vpk 1.2.161 also has `--azureTrustedSignFile`, which isn't used.
 - Every file of ours and both installers are verified before the hand-off.
 

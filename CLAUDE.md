@@ -148,7 +148,7 @@ What it does:
 2. **For x64 and ARM64:**
    - `dotnet publish`, self-contained (.NET bundled, as Pete chose on 2026-12-15);
    - pack the share package (`packaging\share`) with `makeappx`;
-   - sign `Capture.exe`, `Capture.dll`, `Capture.Core.dll` and `Capture.Share.msix` with `sign.ps1`;
+   - publish `Capture.Share` (the share target) and `Capture.App` into one folder; sign `Capture.exe`, `Capture.dll`, `Capture.Core.dll`, `Capture.Share.exe`, `Capture.Share.dll` and `Capture.Share.msix` with `sign.ps1`;
    - `vpk pack`: packId `com.meezer.capturesampleimages`, channel `win-<arch>`, a Start menu shortcut only, no portable zip, `--signParams` with the same signtool arguments, so `Setup.exe`, `Update.exe` and Velopack's DLLs are signed too.
 3. **Verifies** each of our files and both installers: `signtool verify /pa`, plus the signer must be MEEZER LLC (`Get-Signer` in `lib.ps1`).
 4. **Writes** `latest-windows.json` into `windows\release\<version>\` (git-ignored).
@@ -162,9 +162,9 @@ What it does:
 - Uninstall turns off launch at login and removes the package, and keeps `%LOCALAPPDATA%\Capture\`.
 - `UpdateChecker` checks the feed daily (Settings → General). A found update shows "SampleImages x is available." → Install… in the flyout.
 
-**The share target** works only in an installed, signed copy: Windows accepts the share package only once it's signed, and its Publisher must match the certificate's subject exactly (`CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US`, also in `src\Capture.App\app.manifest`). A share starts `Capture.exe` with a `ShareOperation`:
+**The share target** works only in an installed, signed copy: Windows accepts the share package only once it's signed, and its Publisher must match the certificate's subject exactly (`CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US`, also in `src\Capture.Share\app.manifest`). Only `Capture.Share.exe` carries the package identity: Velopack runs its hooks as `Capture.exe`, and a hook with the identity couldn't re-register the package on update (the relaunch failed with 0x80073CF9; found updating 1.0.0 to 1.0.1). A share starts `Capture.Share.exe` with a `ShareOperation`:
 1. It copies the images into `%LOCALAPPDATA%\Capture\share\<id>\`.
-2. It hands the paths to the running copy over a current-user pipe, or becomes the app itself.
+2. It hands the paths to the running app over a current-user pipe, or starts `Capture.exe` through Explorer (so the app isn't a child inside the package), which picks them up from the inbox.
 3. The running copy uploads them like a drop (no context), copies the links and deletes the copies.
 
 This was verified live on 2026-12-15, from Snipping Tool and Explorer.

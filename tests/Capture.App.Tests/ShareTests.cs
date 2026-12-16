@@ -210,14 +210,23 @@ public class SharePackageTests
     {
         var package = System.Xml.Linq.XDocument.Load(Repo("packaging", "share", "AppxManifest.xml"));
         var identity = package.Descendants().Single(e => e.Name.LocalName == "Identity");
-        var app = System.Xml.Linq.XDocument.Load(Repo("src", "Capture.App", "app.manifest"));
+        var app = System.Xml.Linq.XDocument.Load(Repo("src", "Capture.Share", "app.manifest"));
         var msix = app.Descendants().Single(e => e.Name.LocalName == "msix");
         Assert.Equal((string?)identity.Attribute("Name"), (string?)msix.Attribute("packageName"));
         Assert.Equal((string?)identity.Attribute("Publisher"), (string?)msix.Attribute("publisher"));
         Assert.Equal(ShareRegistration.PackageName, (string?)identity.Attribute("Name"));
         var application = package.Descendants().Single(e => e.Name.LocalName == "Application");
         Assert.Equal((string?)application.Attribute("Id"), (string?)msix.Attribute("applicationId"));
-        Assert.Equal("Capture.exe", (string?)application.Attribute("Executable"));
+        Assert.Equal("Capture.Share.exe", (string?)application.Attribute("Executable"));
+    }
+
+    [Fact]
+    public void TheAppAndItsHooksHaveNoPackageIdentity()
+    {
+        // Velopack runs its hooks as Capture.exe. With the package identity they could not re-register the
+        // package (it is in use by the hook itself) and the relaunch after an update failed (0x80073CF9).
+        var app = System.Xml.Linq.XDocument.Load(Repo("src", "Capture.App", "app.manifest"));
+        Assert.DoesNotContain(app.Descendants(), e => e.Name.LocalName == "msix");
     }
 
     [Fact]
@@ -236,11 +245,12 @@ public class ShareRegistrationOptionsTests
     public void RegistrationIsNeverDeferred()
     {
         // A deferred registration loses its external location: the next launch fails with 0x80073CF9 and the
-        // app won't start (seen updating 1.0.0 to 1.0.1). The hook is the only process using the package by
-        // then, so Windows closes it and registers at once.
+        // app won't start (seen updating 1.0.0 to 1.0.1). Forcing a shutdown made Windows wait on the hook
+        // until Velopack killed it, racing the relaunch. With the identity on Capture.Share.exe only, nothing
+        // uses the package during the hooks, so the registration completes at once.
         var options = ShareRegistration.Options(@"C:\Apps\Capture\current");
         Assert.False(options.DeferRegistrationWhenPackagesAreInUse);
-        Assert.True(options.ForceAppShutdown);
+        Assert.False(options.ForceAppShutdown);
         Assert.True(options.ForceUpdateFromAnyVersion);
         Assert.Equal(new Uri(@"C:\Apps\Capture\current"), options.ExternalLocationUri);
     }

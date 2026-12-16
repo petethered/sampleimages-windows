@@ -1,10 +1,11 @@
+using Capture.App.Platform;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.ApplicationModel.DataTransfer.ShareTarget;
 using Windows.Storage;
 
-namespace Capture.App.Platform;
+namespace Capture.Share;
 
 /// <summary>The Share window started this process: Windows passes a live <see cref="ShareOperation"/>.</summary>
 public static class ShareActivation

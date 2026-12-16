@@ -95,7 +95,7 @@ public class BrandTests
         Assert.Equal("com.meezer.capturesampleimages", ShareRegistration.PackageName);
         Assert.Equal("Capture", LoginItem.ValueName);
         Assert.Equal("Capture", Path.GetFileName(LocalStore.DefaultRoot));
-        var app = XDocument.Load(TestPaths.Repo("src", "Capture.App", "app.manifest"));
+        var app = XDocument.Load(TestPaths.Repo("src", "Capture.Share", "app.manifest"));
         Assert.Equal("Capture", (string?)app.Descendants().Single(e => e.Name.LocalName == "msix").Attribute("applicationId"));
         var package = XDocument.Load(TestPaths.Repo("packaging", "share", "AppxManifest.xml"));
         Assert.Equal("Capture", (string?)package.Descendants().Single(e => e.Name.LocalName == "Application").Attribute("Id"));
