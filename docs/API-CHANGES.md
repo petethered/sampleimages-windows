@@ -114,3 +114,25 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
   - Fix: the identity moved to a small share-only exe, `Capture.Share.exe` (`windows/src/Capture.Share`). `Capture.exe` and its hooks now have none, so the registration completes at once.
   - This is a change to the "Keep, on purpose" list: `app.manifest`'s `applicationId` now lives in `Capture.Share`'s manifest. The package ID, the package's `Application Id` and everything else on the list are unchanged.
 
+
+## 5. Share target hardening (release 1.0.2)
+
+**Why:** a review of the 1.0.1 share fix (d3c58f2, bc36e8f), run from the Mac session on 2026-12-15, found no way for 1.0.1 → 1.0.2 to fail the way 1.0.0 → 1.0.1 did, but two quiet failures that should be fixed. 1.0.1 stays live meanwhile. Test first for each, as usual.
+
+**Important:**
+1. **Starting the app through Explorer is never checked** (`src/Capture.Share/Program.cs` `StartApp`). A child of a packaged process inherits its package identity, and the code relies on `explorer.exe <Capture.exe>` breaking out of the package. With "Launch folder windows in a separate process" on, a replacement shell, or Explorer restarting, Capture.exe could run inside the package. So could the Update.exe and hooks it starts, and the next update's registration would fail with 0x80073D02, which is only logged. Fix: start Capture.exe with `CreateProcess` and `PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY` = `PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_ENABLE_PROCESS_TREE` (the documented breakaway). Have Capture.exe and the hooks call `GetCurrentPackageFullName` at start and log a loud warning if they have an identity.
+2. **A failed update-hook registration loses shares silently, with no retry** (`src/Capture.App/Platform/InstallHooks.cs` `RegisterAsync`). If it fails, 1.0.0's package (`Executable="Capture.exe"`) stays registered. Shares then launch Capture.exe, which no longer handles a ShareOperation, so the share is dropped and `ReportCompleted` is never called. Fix: at app start, compare the registered package's version (`PackageManager.FindPackagesForUser`) with the app's own, and re-register if it's older. That's safe now that Capture.exe has no identity.
+
+**Minor:**
+3. Capture.Share.exe has no top-level catch, and gives no feedback when both the hand-off and the start fail. Wrap `Main` in a try/catch that logs, and show a toast or MessageBox for that case.
+4. A share can be ingested twice: `IngestWaitingShares` runs on a second launch while the pipe delivery is still uploading, so the first ingest's `ShareInbox.Remove` can show a false "drop failed". The pixel-hash dedupe prevents duplicate uploads. Fix: keep a set of in-flight share folders in AppModel.
+5. `.partial` share folders are never cleaned up if Capture.Share.exe is killed mid-copy. Fix: at start, delete those older than about 10 minutes.
+6. On uninstall while Capture.Share.exe is running, `RemoveAsync` throws (caught) and the share entry points at a deleted folder. Fix: retry once, or use force-shutdown removal options, on uninstall only.
+7. `release.ps1` publishes both projects into one folder without checking: the app wins any file conflict. Fix: `Test-Path` Capture.Share.exe and Capture.Share.deps.json before makeappx, and optionally warn when a file is overwritten with different bytes.
+8. The fallback start opens the flyout as a side effect of a share (the second instance sets OpenSignal). Pass a flag so a share doesn't open it.
+
+**Tests to add:** extract Capture.Share's `Main` into a testable `Run(ISharedData?, send, start)` and cover each branch (no share, nothing collected, pipe ok, fallback start, start failed); the stale-registration re-register; a runtime no-identity check; and a test-release.ps1 check that the manifest's `Executable` exists in the publish folder.
+
+**Hand-off:** as before, the GitHub release `windows-v1.0.2`; the Mac session runs `web/bin/publish-windows.sh 1.0.2`. Before handing over, update an installed 1.0.1 to 1.0.2 on the PC, and share from Explorer with the app running and with it closed.
+
+**Status (2026-12-15): waiting on the Windows agent.**
