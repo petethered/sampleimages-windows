@@ -100,7 +100,7 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 **Hand-off:** as before, the GitHub release `windows-v1.0.1`; the Mac session runs `web/bin/publish-windows.sh 1.0.1`, which takes either installer prefix (`--dry-run` checks a release without uploading; `web/bin/test-publish-windows.sh` covers both prefixes).
 
-**Status (2026-12-15): handed off.** GitHub release `windows-v1.0.1` (11 files, 30 signatures verified as MEEZER LLC; installers `SampleImages-1.0.1-x64-Setup.exe` and `SampleImages-1.0.1-arm64-Setup.exe`). Run `web/bin/publish-windows.sh 1.0.1`. Commits cefab74 (the rebrand), d3c58f2 and bc36e8f (the update fix below).
+**Status (2026-12-15): live.** GitHub release `windows-v1.0.1` (11 files, 30 signatures verified as MEEZER LLC; installers `SampleImages-1.0.1-x64-Setup.exe` and `SampleImages-1.0.1-arm64-Setup.exe`). Published with `web/bin/publish-windows.sh 1.0.1`. Commits cefab74 (the rebrand), d3c58f2 and bc36e8f (the update fix below).
 
 - **Update from 1.0.0, checked on the PC.** Clean 1.0.0 from its real Setup, signed in as test@example.com, "Open Capture at login" on. Then Velopack applied 1.0.1 and restarted it in 2 s.
   - Start menu: Velopack **renamed** `Capture.lnk` to `SampleImages.lnk` (same target, `current\Capture.exe`). No old shortcut is left, so there's nothing to remove.
