@@ -317,13 +317,18 @@ public sealed partial class AppModel : ObservableObject
             }
         });
 
-    /// <summary>Runs <paramref name="work"/> without waiting for it, logging anything it throws (instead of losing it).</summary>
-    public static void Fire(Func<Task> work, string what) =>
-        _ = Task.Run(async () =>
-        {
-            try { await work(); }
-            catch (Exception e) { Log.Error("{W} failed: {E}", Log.Public(what), e); }
-        });
+    /// <summary>
+    /// Starts <paramref name="work"/> on the caller's thread (its synchronous part runs now, in order) without
+    /// waiting for the rest, and logs anything it throws instead of losing it.
+    /// </summary>
+    public static void Fire(Func<Task> work, string what)
+    {
+        Task task;
+        try { task = work(); }
+        catch (Exception e) { Log.Error("{W} failed: {E}", Log.Public(what), e); return; }
+        _ = task.ContinueWith(t => Log.Error("{W} failed: {E}", Log.Public(what), t.Exception!.GetBaseException()),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
 
     // --- Hotkey (BEHAVIOR.md §2.3) -----------------------------------------------------------
 

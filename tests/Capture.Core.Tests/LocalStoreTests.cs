@@ -72,7 +72,9 @@ public sealed class LocalStoreTests : IDisposable
         // Something else (antivirus, the indexer) holds records.json: the save can't replace it.
         using (File.Open(Path.Combine(root, "records.json"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            await Assert.ThrowsAnyAsync<IOException>(() => store.AddAsync(extra, "x"u8.ToArray(), "y"u8.ToArray()));
+            // Windows reports a locked target as a sharing violation or as access denied.
+            var e = await Assert.ThrowsAnyAsync<Exception>(() => store.AddAsync(extra, "x"u8.ToArray(), "y"u8.ToArray()));
+            Assert.True(e is IOException or UnauthorizedAccessException, e.GetType().Name);
         }
         Assert.Equal(LocalStore.Keep, store.Records.Count);
         Assert.Null(store.Find(extra.Id));
