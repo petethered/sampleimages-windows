@@ -9,7 +9,7 @@ using Capture.Core.Startup;
 
 namespace Capture.App.ViewModels;
 
-/// <summary>The Settings window (BEHAVIOR.md §10.1, direction S3): Account, Capture and General tabs.</summary>
+/// <summary>The Settings window (BEHAVIOR.md §10.1, direction S3): Account, Capture, Shortcut and General tabs.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     public const string DeviceHint = "How this PC appears in your devices on the web.";

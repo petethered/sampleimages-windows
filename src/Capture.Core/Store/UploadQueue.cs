@@ -28,6 +28,8 @@ public sealed class UploadQueue
     readonly Lock gate = new();
     /// <summary>The backoff wait in progress, so <see cref="Kick"/> can cut it short.</summary>
     CancellationTokenSource? backoff;
+    /// <summary>Set by a <see cref="Kick"/> that came while no backoff was running, so the next one ends at once.</summary>
+    bool kickedSinceAttempt;
     volatile bool signedOut;
 
     /// <param name="delay">How to wait out a backoff; tests pass one that returns at once.</param>
@@ -78,7 +80,12 @@ public sealed class UploadQueue
     /// </summary>
     public void Kick()
     {
-        lock (gate) backoff?.Cancel();
+        lock (gate)
+        {
+            backoff?.Cancel();
+            // Kicked mid-upload, before any wait began: the wait that follows must not swallow it.
+            kickedSinceAttempt = backoff is null;
+        }
         wakeups.Writer.TryWrite(true);
     }
 
@@ -121,9 +128,24 @@ public sealed class UploadQueue
                 // records.json couldn't be saved (antivirus or the indexer holding it). Stop this pass;
                 // the next kick, or the 5-minute tick, tries again. The loop itself must never die.
                 Log.Error("upload pass stopped, the store couldn't be saved: {E}", e);
+                await RequeueAsync(next.Id);
+                return;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // Anything else (a listener that threw, a bug): end this pass, keep the loop.
+                Log.Error("upload pass stopped: {E}", e);
+                await RequeueAsync(next.Id);
                 return;
             }
         }
+    }
+
+    /// <summary>Puts a record left mid-upload back in the queue, best effort.</summary>
+    async Task RequeueAsync(Guid id)
+    {
+        try { await store.UpdateAsync(id, r => r.Status is CaptureStatus.Uploading ? r with { Status = CaptureStatus.Queued } : r); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("couldn't requeue: {E}", e); }
     }
 
     /// <summary>Uploads one record, retrying transient errors with backoff. False means the whole queue stops.</summary>
@@ -145,6 +167,7 @@ public sealed class UploadQueue
         {
             try
             {
+                lock (gate) kickedSinceAttempt = false;
                 var result = await api.UploadAsync(file, record.Mime, record.ImageFile, record.Meta, ct);
                 var now = time.GetUtcNow();
                 await FinishAsync(record.Id, onChange, r => r with { Status = CaptureStatus.Uploaded, Remote = result.Capture, RemoteFetchedAt = now });
@@ -186,8 +209,9 @@ public sealed class UploadQueue
                         return false;
                 }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (Exception e) when (ct.IsCancellationRequested && e is OperationCanceledException or ApiException)
             {
+                // Shutting down: an ApiException thrown by the cancelled request lands here too.
                 await FinishAsync(record.Id, onChange, r => r with { Status = CaptureStatus.Queued });
                 return false;
             }
@@ -200,7 +224,11 @@ public sealed class UploadQueue
     async Task<WaitResult> WaitAsync(TimeSpan duration, CancellationToken ct)
     {
         using var kick = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        lock (gate) backoff = kick;
+        lock (gate)
+        {
+            if (kickedSinceAttempt) { kickedSinceAttempt = false; return WaitResult.Interrupted; }
+            backoff = kick;
+        }
         try
         {
             await delay(duration, kick.Token);

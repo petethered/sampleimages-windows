@@ -100,15 +100,28 @@ public sealed class ApiClient(HttpMessageHandler handler, Uri apiBase, Func<stri
         return await SendAsync(request, ApiJson.Default.ListRemoteCapture, RequestTimeout, ct);
     }
 
+    /// <summary>Image links come from the API's answers: the API's host, its parent domain or a subdomain of it.</summary>
+    bool IsOwnImageHost(string host)
+    {
+        var api = apiBase.Host.ToLowerInvariant();
+        var labels = api.Split('.');
+        var domain = labels.Length > 2 ? string.Join('.', labels[1..]) : api;
+        host = host.ToLowerInvariant();
+        return host == api || host == domain || host.EndsWith("." + domain, StringComparison.Ordinal);
+    }
+
     public async Task<byte[]> DownloadAsync(string url, CancellationToken ct = default)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new ApiException(ApiErrorKind.Rejected, serverMessage: "not an https link");
+        if (!IsOwnImageHost(uri.Host))
+            throw new ApiException(ApiErrorKind.Rejected, serverMessage: "not a SampleImages link");
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(DownloadTimeout);
         try
         {
-            using var response = await http.GetAsync(uri, cts.Token);
+            // Headers first, so the cap below applies while reading instead of after buffering it all.
+            using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             var status = (int)response.StatusCode;
             if (status is < 200 or >= 300) throw new ApiException(status >= 500 ? ApiErrorKind.Server : ApiErrorKind.Rejected, status);
             if (response.Content.Headers.ContentLength > DownloadLimit) throw new ApiException(ApiErrorKind.TooLarge, status);

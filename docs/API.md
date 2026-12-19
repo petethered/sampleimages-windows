@@ -133,7 +133,7 @@ Request (JSON, no auth):
 | `password` | at most 1000 bytes |
 | `name` | The device's display name, shown on the web under Settings → Devices. The Mac cuts it to the longest prefix of whole characters that fits in **100 UTF-8 bytes** (`APIClient.prefix`, `APIClientTests.longDeviceNameCutTo100Bytes`). The Mac's default is the computer name. |
 
-> **Disagreement / gotcha:** swagger says `name` has `maxLength: 100`, as if a longer one were rejected. The server (`controller/api/device/POST.php`) actually treats a name over 100 bytes, or a blank one, as missing and stores **"Mac"**. A Windows client must cut the name to 100 bytes itself, or the device shows up as "Mac". The planned `platform` field (windows/CLAUDE.md, decision 7) would fix the wording on the server.
+> **Disagreement / gotcha:** swagger says `name` has `maxLength: 100`, as if a longer one were rejected. The server (`controller/api/device/POST.php`) actually treats a name over 100 bytes, or a blank one, as missing and stores **"Mac"**. A Windows client must cut the name to 100 bytes itself, or the device shows up as "Mac". The `platform` field (`"windows"`, live since API-CHANGES item 2) now makes the server store a Windows default name instead.
 
 Response **201**:
 
@@ -243,8 +243,9 @@ Rules (`LinkPolicy.swift`, `LinkPolicyTests.swift`):
 | 6 | `GET /api/captures?limit=20` | catch-up after a realtime (re)connect |
 | 7 | `GET /api/realtime/token?client=mac` | realtime token |
 | 8 | `GET <privateUrl>` (no auth) | download a capture made elsewhere |
+| 9 | `DELETE /api/capture/{publicId}` | "Delete this capture" (§5.9 has the details) |
 
-The Mac does **not** call `DELETE /api/capture`, `/api/settings`, `/api/device` (GET/DELETE), `/revoke` or `/api/capture/from-url`. They're documented in §5.9 for completeness.
+The Mac does **not** call `/api/settings`, `/api/device` (GET/DELETE), `/revoke` or `/api/capture/from-url`. They're documented in §5.9 for completeness.
 
 ### 5.1 Upload: `POST /api/capture`
 
@@ -348,7 +349,7 @@ A plain GET of the signed link, **without** `Authorization` (the link carries it
 
 Errors: 400 `invalidField` (bad `client`), 401, 429 `rateLimited` (300 successful tokens per account per hour, shared by every tab and device; failures don't count), 503 `realtimeUnavailable`.
 
-> **Server change needed for Windows.** `controller/api/realtime/token.php` accepts only `client=web` or `client=mac`; anything else is 400 "client must be web or mac." The value becomes the Ably `clientId` prefix (`windows-1a2b3c4d`). Add `windows` there and to swagger's enum (`/api/realtime/token` parameter `client`). It has to be done from Pete's Mac session (windows/CLAUDE.md). Until then, a Windows build can send `client=mac` as a stopgap, but say so in the plan.
+> `client` is `web`, `mac` or `windows`; anything else is 400. The value becomes the Ably `clientId` prefix (`windows-1a2b3c4d`).
 
 ### 5.7 Health: `GET /api/health`
 
@@ -362,12 +363,11 @@ Not used by the Mac (there's no share-by-default toggle in its UI). `data: { sha
 
 | Endpoint | Result | Realtime event |
 |---|---|---|
-| `DELETE /api/capture/{publicId}` | 200 `{ok: true}`, 404 `notFound`. Removes the files and every link. | `capture.deleted` |
 | `POST /api/capture/{publicId}/revoke` | 200 `Capture` with new private links; old ones stop working | `capture.updated` |
 | `POST /api/capture/from-url` `{url}` | The server fetches the image. 201/200 like upload; 422 `urlRefused`, 502 `fetchFailed`, 429 (120/h, 3 at once). The Mac downloads addresses itself instead (BEHAVIOR.md §14). | `capture.created` |
 | `GET /api/device`, `DELETE /api/device/{id}` | §3 | — |
 
-If Windows adds a local "Delete" action, call `DELETE /api/capture/{publicId}` and expect your own `capture.deleted` to echo back. Removing an already-removed record is a no-op.
+The Mac's "Delete this capture" calls `DELETE /api/capture/{publicId}` (200 `{ok: true}`, 404 `notFound`; removes the files and every link) and gets its own `capture.deleted` back. If Windows adds a local Delete, it works the same way; removing an already-removed record is a no-op.
 
 ---
 
@@ -489,7 +489,7 @@ This is client behaviour, specified in BEHAVIOR.md §13. In short:
 | Upload meta field limits | `maxLength`s listed (the Swift comment says over-limit → 400) | Silently cut; over-long tags dropped; only meta > 1 MB is an error (413 `invalidField`) |
 | Upload 413 | `tooLarge` only | Also `invalidField` (meta) and `tooLarge` for pixel limits |
 | `Retry-After` on 429 | not mentioned | Not sent by the JSON API (only by `/i/`) |
-| `client` param | enum `web, mac` | Same; **Windows needs `windows` added** |
+| `client` param | enum `web, mac, windows` | Same |
 | `limit` on list | `minimum: 1, maximum: 100` | Clamped, not rejected |
 | Upload `existing` | 200 with `existing: true` | Same, and no realtime event for it |
 | CaptureMeta `kind` default | `screenshot` | Same; an unknown value also becomes `screenshot` |

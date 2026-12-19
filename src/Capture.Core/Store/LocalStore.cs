@@ -69,10 +69,21 @@ public sealed class LocalStore
         await gate.WaitAsync();
         try
         {
-            await WriteAtomicAsync(ImagePath(record), image);
-            await WriteAtomicAsync(ThumbPath(record), thumb);
-            var next = all.Append(record).OrderByDescending(r => r.CreatedAt).ToList();
-            await SaveAsync(Prune(next));
+            try
+            {
+                await WriteAtomicAsync(ImagePath(record), image);
+                await WriteAtomicAsync(ThumbPath(record), thumb);
+                var next = all.Append(record).OrderByDescending(r => r.CreatedAt).ToList();
+                var (kept, dropped) = Prune(next);
+                // Save first: if records.json can't be written, nothing has been deleted.
+                await SaveAsync(kept);
+                foreach (var r in dropped) DeleteFiles(r);
+            }
+            catch
+            {
+                DeleteFiles(record);
+                throw;
+            }
         }
         finally { gate.Release(); }
     }
@@ -100,21 +111,23 @@ public sealed class LocalStore
         try
         {
             if (all.FirstOrDefault(r => r.Id == id) is not { } record) return;
-            DeleteFiles(record);
             await SaveAsync(all.Where(r => r.Id != id).ToList());
+            DeleteFiles(record);
         }
         finally { gate.Release(); }
     }
 
-    List<CaptureRecord> Prune(List<CaptureRecord> sorted)
+    /// <summary>The newest <see cref="Keep"/>, plus any older one still to upload; and the rest.</summary>
+    static (List<CaptureRecord> Kept, List<CaptureRecord> Dropped) Prune(List<CaptureRecord> sorted)
     {
         var kept = new List<CaptureRecord>(Math.Min(sorted.Count, Keep + 1));
+        var dropped = new List<CaptureRecord>();
         for (var i = 0; i < sorted.Count; i++)
         {
             if (i < Keep || sorted[i].IsPending) kept.Add(sorted[i]);
-            else DeleteFiles(sorted[i]);
+            else dropped.Add(sorted[i]);
         }
-        return kept;
+        return (kept, dropped);
     }
 
     void DeleteFiles(CaptureRecord r)

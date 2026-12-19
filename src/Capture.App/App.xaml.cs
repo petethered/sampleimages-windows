@@ -127,7 +127,7 @@ public partial class App : Application
         listener.Listen(hidden);
         SystemEvents.PowerModeChanged += (_, args) =>
         {
-            if (args.Mode == PowerModes.Resume) _ = appModel.OnResumeAsync();
+            if (args.Mode == PowerModes.Resume) AppModel.Fire(appModel.OnResumeAsync, "resume");
         };
         return appModel;
     }

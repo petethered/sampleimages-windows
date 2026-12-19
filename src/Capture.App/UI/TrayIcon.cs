@@ -50,8 +50,14 @@ public sealed class TrayIcon : IDisposable
     /// One installed icon font: Segoe Fluent Icons (Windows 11), else Segoe MDL2 Assets (Windows 10).
     /// GDI+, which draws the generated icon, takes a single family name, not a fallback list.
     /// </summary>
-    public static string GlyphFont() =>
-        Fonts.SystemFontFamilies.Any(f => f.Source == "Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
+    public static string GlyphFont() => glyphFont.Value;
+
+    // Listing every installed font is slow, and the icon is rebuilt on every state change: look once.
+    static readonly Lazy<string> glyphFont = new(() =>
+        Fonts.SystemFontFamilies.Any(f => f.Source == "Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets");
+
+    /// <summary>The badge fill: near-black, with a white ring so it reads on light and dark taskbars.</summary>
+    static readonly Color BadgeFill = Color.FromRgb(0x1F, 0x1F, 0x1F);
 
     /// <summary>
     /// The icon image: the app icon (AppIconArt), faded while paused, with a small dark badge carrying the
@@ -59,9 +65,6 @@ public sealed class TrayIcon : IDisposable
     /// icons came out blank), 32 px, which Windows scales per DPI. The badge has a white ring so it reads on
     /// both light and dark taskbars.
     /// </summary>
-    /// <summary>The badge fill: near-black, with a white ring so it reads on light and dark taskbars.</summary>
-    static readonly Color BadgeFill = Color.FromRgb(0x1F, 0x1F, 0x1F);
-
     public static System.Drawing.Icon IconFor(TrayState state)
     {
         const int size = 32;

@@ -68,30 +68,40 @@ public sealed class AppSettings
     {
         JsonObject? json = null;
         try { if (File.Exists(path)) json = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
-        catch (Exception e) when (e is JsonException or IOException) { Log.Warn("settings unreadable: {E}", e); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { Log.Warn("settings unreadable: {E}", e); }
 
         var s = new AppSettings(path) { ApiBase = ReadUri(json, "apiBase") ?? DefaultApiBase };
         if (json is null) return s;
         s.paused = Read<bool?>(json, "paused") ?? false;
         s.copies = ReadEnum(json, "controlShift4Copies", HotkeyCopies.DefaultLink);
         s.folderWatch = ReadEnum(json, "folderWatch", FolderWatchMode.Auto);
-        s.excluded = Read<string[]>(json, "excludedBundleIDs") ?? DefaultExcludedApps;
+        s.excluded = Read<string?[]>(json, "excludedBundleIDs")?.OfType<string>().ToArray() ?? DefaultExcludedApps;
         s.tab = ReadEnum(json, "settingsTab", SettingsTab.Account);
         s.firstRunDone = Read<bool?>(json, "firstRunDone") ?? false;
         s.browserAddresses = Read<bool?>(json, "browserAddresses") ?? true;
         s.deviceName = Read<string>(json, "deviceName");
         s.checkUpdates = Read<bool?>(json, "checkUpdates") ?? true;
-        s.lastUpdateCheck = Read<long?>(json, "lastUpdateCheck") is { } seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
+        s.lastUpdateCheck = Read<long?>(json, "lastUpdateCheck") is { } seconds
+                            && seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
         s.hotkey = json["hotkey"] switch
         {
             null => KeyCombo.Default,
             JsonValue v when v.TryGetValue<string>(out var str) && str.Length == 0 => null,
-            _ => Read<KeyCombo?>(json, "hotkey") ?? KeyCombo.Default,
+            _ => Read<KeyCombo?>(json, "hotkey") is { IsValid: true } combo ? combo : KeyCombo.Default,
         };
         return s;
     }
 
+    readonly object saving = new();
+
+    /// <summary>Every setter saves, from any thread; one at a time, since all of them share one temp file.</summary>
     public void Save()
+    {
+        lock (saving) SaveLocked();
+    }
+
+    void SaveLocked()
     {
         var json = new JsonObject
         {
@@ -115,7 +125,7 @@ public sealed class AppSettings
             File.WriteAllText(tmp, json.ToJsonString(Indented));
             File.Move(tmp, path, overwrite: true);
         }
-        catch (IOException e) { Log.Error("settings not saved: {E}", e); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("settings not saved: {E}", e); }
     }
 
     static string Camel<T>(T value) where T : struct, Enum
@@ -133,6 +143,8 @@ public sealed class AppSettings
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return default; }
     }
 
+    /// <summary>A development override carries the password and device token: https, or http only to this PC.</summary>
     static Uri? ReadUri(JsonObject? json, string key) =>
-        json is not null && Read<string>(json, key) is { } s && Uri.TryCreate(s, UriKind.Absolute, out var uri) ? uri : null;
+        json is not null && Read<string>(json, key) is { } s && Uri.TryCreate(s, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) ? uri : null;
 }

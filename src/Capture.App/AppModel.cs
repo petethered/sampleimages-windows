@@ -179,6 +179,11 @@ public sealed partial class AppModel : ObservableObject
             {
                 // Read only, and let others keep writing or deleting it.
                 await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (stream.Length > ClipboardListener.MaxFileBytes)
+                {
+                    Log.Warn("Screenshots folder file skipped, too large ({N} bytes)", stream.Length);
+                    return;
+                }
                 data = new byte[stream.Length];
                 await stream.ReadExactlyAsync(data);
             }
@@ -224,7 +229,11 @@ public sealed partial class AppModel : ObservableObject
                 }
                 if (stoppedByItself) cts.Dispose();
                 // Stopped by itself: a 401 for the token. Ask the server before signing out.
-                if (stoppedByItself && tokens.Read() is not null) await LoadAccountAsync();
+                if (stoppedByItself && tokens.Read() is not null)
+                {
+                    try { await LoadAccountAsync(); }
+                    catch (Exception e) { Log.Error("account check after live updates stopped: {E}", e); }
+                }
             });
         }
     }
@@ -273,8 +282,9 @@ public sealed partial class AppModel : ObservableObject
         if (taken.Count == 0) return 0;
         try
         {
-            await IngestEntriesAsync([.. taken.Select(p => new DropEntry.File(p))], front: null);
-            ShareInbox.Remove(inbox, taken);
+            // Kept when the ingest failed: the start-up pass over the inbox tries them again.
+            if (await IngestEntriesAsync([.. taken.Select(p => new DropEntry.File(p))], front: null))
+                ShareInbox.Remove(inbox, taken);
         }
         finally
         {
@@ -285,7 +295,8 @@ public sealed partial class AppModel : ObservableObject
 
     readonly HashSet<string> sharesInFlight = new(StringComparer.OrdinalIgnoreCase);
 
-    Task IngestEntriesAsync(IReadOnlyList<DropEntry> entries, FrontApp? front) =>
+    /// <summary>False when the ingest itself failed (the HUD says so).</summary>
+    Task<bool> IngestEntriesAsync(IReadOnlyList<DropEntry> entries, FrontApp? front) =>
         Task.Run(async () =>
         {
             try
@@ -296,12 +307,22 @@ public sealed partial class AppModel : ObservableObject
                 var (items, skipped) = DropReader.Items(ready);
                 var (images, moreSkipped, failed) = await DropLoader.LoadAsync(items, fetcher);
                 await engine.IngestDroppedAsync(images, skipped + moreSkipped, failed, front);
+                return true;
             }
             catch (Exception e)
             {
                 Log.Error("drop failed: {E}", e);
                 engine.Announce(HudMessages.DropFailed);
+                return false;
             }
+        });
+
+    /// <summary>Runs <paramref name="work"/> without waiting for it, logging anything it throws (instead of losing it).</summary>
+    public static void Fire(Func<Task> work, string what) =>
+        _ = Task.Run(async () =>
+        {
+            try { await work(); }
+            catch (Exception e) { Log.Error("{W} failed: {E}", Log.Public(what), e); }
         });
 
     // --- Hotkey (BEHAVIOR.md §2.3) -----------------------------------------------------------
@@ -400,7 +421,7 @@ public sealed partial class AppModel : ObservableObject
         tokens.Delete();
         Account = null;
         SetSignedIn(false);
-        _ = StopRealtimeAsync();
+        Fire(StopRealtimeAsync, "stopping live updates");
     }
 
     /// <summary>Reads /me: a 401 signs out; offline keeps what's known ("Signed in (offline)").</summary>
