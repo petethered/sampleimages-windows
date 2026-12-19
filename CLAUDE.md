@@ -86,7 +86,7 @@ dotnet run --project windows\src\Capture.App   # run the app
 
 These carry over from the rest of the repo, and they are not optional.
 
-- **Test only with test@example.com.** Its password is in `credentials\capture-test-account.txt`, which Pete copies to you by hand (see SETUP.md). **Never use Pete's own accounts** (user@example.com, user2@example.com). Delete the test captures you create, and sign the test device out when you're done. Don't touch captures you didn't create.
+- **Test only with the test account** in `credentials\capture-test-account.txt` (its address and password), which Pete copies to you by hand (see SETUP.md). **Never use a personal account.** Delete the test captures you create, and sign the test device out when you're done. Don't touch captures you didn't create.
 - **Never log the device token, OCR text, window titles or URLs.** Log through the `Log` wrapper (Phase 0), which redacts by default. `check.ps1` fails on logging calls that pass those values.
 - **Never move, rename, modify or delete files in the user's Screenshots folder.** Read them, never change them.
 - **Secrets** go in the gitignored `credentials\` folder at the repo root, never in the repo, in logs or in an environment variable checked into CI config. Signing secrets go in GitHub Actions secrets.

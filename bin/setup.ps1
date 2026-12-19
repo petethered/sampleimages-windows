@@ -93,7 +93,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     Write-Step 'GitHub CLI sign-in'
     gh auth status *> $null
     if ($LASTEXITCODE -eq 0) { Write-Ok 'gh is signed in' ; Add-Note 'gh: signed in' }
-    else { Write-Warn 'gh is not signed in: Pete runs  gh auth login' }
+    else { Write-Warn 'gh is not signed in: run  gh auth login' }
 }
 
 # --- Repo ---------------------------------------------------------------------------
@@ -112,13 +112,13 @@ if (Test-Path (Join-Path $root 'windows\CLAUDE.md')) {
 Write-Step 'credentials\ (gitignored)'
 $cred = Join-Path $root 'credentials'
 $test = Join-Path $cred 'capture-test-account.txt'
-if (Test-Path $test) { Write-Ok 'capture-test-account.txt present (test@example.com)'; Add-Note 'test account file: present' }
-else { Write-Warn 'credentials\capture-test-account.txt missing: Pete copies it from the Mac (see windows\docs\SETUP.md)' }
+if (Test-Path $test) { Write-Ok 'capture-test-account.txt present (the test account)'; Add-Note 'test account file: present' }
+else { Write-Warn 'credentials\capture-test-account.txt missing: the maintainer copies it from the Mac (see windows\docs\SETUP.md)' }
 foreach ($bad in 'capture-account.txt', 'capture-account-meezer.txt', 'id_rsa') {
     if (Test-Path (Join-Path $cred $bad)) { Write-Warn "credentials\$bad is on this machine but isn't needed here: remove it (SETUP.md)" }
 }
 $ignored = git -C $root check-ignore credentials/capture-test-account.txt 2>$null
-if ($ignored) { Write-Ok 'credentials\ is gitignored' } else { Write-Fail 'credentials\ is NOT gitignored: stop and tell Pete'; $failed++ }
+if ($ignored) { Write-Ok 'credentials\ is gitignored' } else { Write-Fail 'credentials\ is NOT gitignored: stop and tell the maintainer'; $failed++ }
 
 # --- Network: the live API ------------------------------------------------------------
 Write-Step 'reaching https://api.sampleimages.com/api/health'

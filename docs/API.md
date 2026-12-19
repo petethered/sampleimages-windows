@@ -124,7 +124,7 @@ The desktop sign-in. It runs the same checks, limits and errors as the web `/api
 Request (JSON, no auth):
 
 ```json
-{ "email": "test@example.com", "password": "…", "name": "Pete's PC" }
+{ "email": "test@example.com", "password": "…", "name": "My PC" }
 ```
 
 | Field | Rule |

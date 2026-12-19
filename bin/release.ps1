@@ -59,13 +59,13 @@ if (-not $DryRun) {
     Write-Ok "signing client: $($dlib.FullName)"
     if (-not (Get-Command az -ErrorAction SilentlyContinue)) { Stop-Release 'Azure CLI missing (winget install -e --id Microsoft.AzureCLI)' }
     az account show *> $null
-    if ($LASTEXITCODE -ne 0) { Stop-Release 'not signed in to Azure: Pete runs  az login' }
+    if ($LASTEXITCODE -ne 0) { Stop-Release 'not signed in to Azure: run  az login' }
     Write-Ok 'signed in to Azure'
 }
 if (-not $NoHandOff) {
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Stop-Release 'GitHub CLI missing (winget install -e --id GitHub.cli), or pass -NoHandOff' }
     gh auth status *> $null
-    if ($LASTEXITCODE -ne 0) { Stop-Release 'not signed in to GitHub: Pete runs  gh auth login' }
+    if ($LASTEXITCODE -ne 0) { Stop-Release 'not signed in to GitHub: run  gh auth login' }
     Write-Ok 'signed in to GitHub'
 }
 

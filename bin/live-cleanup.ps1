@@ -3,7 +3,7 @@
 .SYNOPSIS
   Cleans up after a live test: deletes the test account's captures that this PC made, signs this
   PC's test devices out on the server, and removes the local sign-in. Refuses to touch any account
-  but test@example.com. Never prints the token. Verbose; ends with a SUMMARY block.
+  but the test account named in credentials\capture-test-account.txt. Never prints the token. Verbose; ends with a SUMMARY block.
 .PARAMETER DataDir
   The app's data folder whose records.json lists the captures to delete (default %LOCALAPPDATA%\Capture).
 .PARAMETER WhatIf
@@ -20,7 +20,12 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\lib.ps1"
 Write-Banner 'Capture live cleanup'
 
-$TestAccount = 'test@example.com'
+# The only account this may touch: the test account's address, from the gitignored credentials file.
+$testFile = Join-Path $PSScriptRoot '..\..\credentials\capture-test-account.txt'
+$TestAccount = if (Test-Path $testFile) {
+    (Get-Content $testFile | Where-Object { $_ -match '^\s*email\s*=' } | Select-Object -First 1) -replace '^\s*email\s*=\s*', ''
+}
+if (-not $TestAccount) { Write-Fail 'credentials\capture-test-account.txt has no email= line: nothing is safe to clean'; Write-Summary 'FAIL'; exit 1 }
 $Target = 'com.meezer.capturesampleimages'
 $Api = 'https://api.sampleimages.com'
 

@@ -29,7 +29,7 @@ Write-Ok $dlib.FullName
 
 Write-Step 'checking the Azure sign-in'
 az account show *> $null
-if ($LASTEXITCODE -ne 0) { Write-Fail 'not signed in to Azure: Pete runs  az login'; Write-Summary 'FAIL'; exit 1 }
+if ($LASTEXITCODE -ne 0) { Write-Fail 'not signed in to Azure: run  az login'; Write-Summary 'FAIL'; exit 1 }
 Write-Ok 'signed in to Azure'
 
 # --- Sign and verify each file ------------------------------------------------------
