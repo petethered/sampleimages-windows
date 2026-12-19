@@ -144,7 +144,7 @@ public sealed class UploadQueue
     /// <summary>Puts a record left mid-upload back in the queue, best effort.</summary>
     async Task RequeueAsync(Guid id)
     {
-        try { await store.UpdateAsync(id, r => r.Status is CaptureStatus.Uploading ? r with { Status = CaptureStatus.Queued } : r); }
+        try { await store.UpdateAsync(id, r => r.Status == CaptureStatus.Uploading ? r with { Status = CaptureStatus.Queued } : r); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("couldn't requeue: {E}", e); }
     }
 
