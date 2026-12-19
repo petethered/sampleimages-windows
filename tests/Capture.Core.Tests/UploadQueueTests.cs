@@ -144,14 +144,39 @@ public sealed class UploadQueueTests : IDisposable
         var store = await LocalStore.OpenAsync(root);
         await store.AddAsync(Fixtures.Record(), "x"u8.ToArray(), []);
         var api = new FakeApi(FakeApi.FailUpload(ApiErrorKind.Network), FakeApi.OkUpload());
-        // A real, long wait: only a kick can end it in time.
-        var q = new UploadQueue(store, api, TimeProvider.System, (d, ct) => Task.Delay(d * 1000, ct));
+        // A wait that only a kick can end; it says when it has started, so the kick lands inside it.
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var q = new UploadQueue(store, api, TimeProvider.System, (d, ct) => { waiting.TrySetResult(); return Task.Delay(Timeout.Infinite, ct); });
         var drained = q.DrainAsync(NoChange);
-        await Task.Delay(200);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10));
         q.Kick();
-        var clock = Stopwatch.StartNew();
         await drained.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(2));
+        Assert.Equal(CaptureStatus.Uploaded, store.Records[0].Status);
+    }
+
+    [Fact]
+    public async Task KickDuringAnUploadCutsTheBackoffThatFollows()
+    {
+        var store = await LocalStore.OpenAsync(root);
+        await store.AddAsync(Fixtures.Record(), "x"u8.ToArray(), []);
+        var api = new FakeApi(FakeApi.FailUpload(ApiErrorKind.Network), FakeApi.OkUpload());
+        UploadQueue? q = null;
+        var kicked = false;
+        // A new capture arrives while the first attempt is still in flight, before any backoff starts.
+        api.DuringUpload = () => { if (!kicked) { kicked = true; q!.Kick(); } return Task.CompletedTask; };
+        q = new UploadQueue(store, api, TimeProvider.System, (d, ct) => Task.Delay(Timeout.Infinite, ct));
+        await q.DrainAsync(NoChange).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(CaptureStatus.Uploaded, store.Records[0].Status);
+    }
+
+    [Fact]
+    public async Task UnexpectedErrorStopsThePassNotTheQueue()
+    {
+        var (store, _) = await StoreWithQueued(1);
+        var q = Queue(store, new FakeApi());
+        // Whatever goes wrong in a pass, DrainAsync returns, so the loop around it lives on.
+        await q.DrainAsync(_ => throw new InvalidOperationException("listener broke"));
+        await q.DrainAsync(NoChange);
         Assert.Equal(CaptureStatus.Uploaded, store.Records[0].Status);
     }
 

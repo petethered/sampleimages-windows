@@ -58,6 +58,30 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task FailedSaveChangesNothing()
+    {
+        var store = await LocalStore.OpenAsync(root);
+        var first = new List<CaptureRecord>();
+        for (var i = 0; i < LocalStore.Keep; i++)
+        {
+            var r = Fixtures.Record(createdAt: DateTimeOffset.FromUnixTimeSeconds(1000 + i), status: CaptureStatus.Uploaded);
+            first.Add(r);
+            await store.AddAsync(r, "i"u8.ToArray(), "t"u8.ToArray());
+        }
+        var extra = Fixtures.Record(createdAt: DateTimeOffset.FromUnixTimeSeconds(5000), status: CaptureStatus.Uploaded);
+        // Something else (antivirus, the indexer) holds records.json: the save can't replace it.
+        using (File.Open(Path.Combine(root, "records.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.ThrowsAnyAsync<IOException>(() => store.AddAsync(extra, "x"u8.ToArray(), "y"u8.ToArray()));
+        }
+        Assert.Equal(LocalStore.Keep, store.Records.Count);
+        Assert.Null(store.Find(extra.Id));
+        Assert.False(File.Exists(store.ImagePath(extra)));
+        // The oldest would have been pruned; with the save failed its files are still there.
+        Assert.True(File.Exists(store.ImagePath(first[0])));
+    }
+
+    [Fact]
     public async Task FindsByPixelHash()
     {
         var store = await LocalStore.OpenAsync(root);

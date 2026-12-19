@@ -121,4 +121,48 @@ public class AppSettingsUpdateTests
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_797_000_000), again.LastUpdateCheck);
         Directory.Delete(dir, true);
     }
+
+    [Fact]
+    public void NonsenseValuesFallBackInsteadOfFailingTheLaunch()
+    {
+        var path = FreshPath();
+        File.WriteAllText(path, """{"lastUpdateCheck": 99999999999999999, "hotkey": {"keyCode": 65, "modifiers": 4}, "excludedBundleIDs": ["a", null]}""");
+        var s = AppSettings.Load(path);
+        Assert.Null(s.LastUpdateCheck);
+        Assert.Equal(KeyCombo.Default, s.Hotkey);
+        Assert.DoesNotContain(null, s.ExcludedBundleIDs);
+    }
+
+    [Theory]
+    [InlineData("https://api.dev.example", true)]
+    [InlineData("http://localhost:8011", true)]
+    [InlineData("http://127.0.0.1:8011", true)]
+    [InlineData("http://api.example.com", false)]
+    [InlineData("ftp://api.example.com", false)]
+    public void ApiBaseOverrideMustBeHttpsOrThisPC(string value, bool accepted)
+    {
+        var path = FreshPath();
+        File.WriteAllText(path, $$"""{"apiBase": "{{value}}"}""");
+        Assert.Equal(accepted ? new Uri(value) : AppSettings.DefaultApiBase, AppSettings.Load(path).ApiBase);
+    }
+
+    [Fact]
+    public async Task SavesFromManyThreadsDontCollide()
+    {
+        var s = AppSettings.Load(FreshPath());
+        var errors = 0;
+        var before = Log.Sink;
+        Log.Sink = new CountingSink(() => Interlocked.Increment(ref errors));
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0, 40).Select(i => Task.Run(() => s.Paused = i % 2 == 0)));
+        }
+        finally { Log.Sink = before; }
+        Assert.Equal(0, errors);
+    }
+
+    sealed class CountingSink(Action onError) : ILogSink
+    {
+        public void Write(LogLevel level, string line) { if (line.Contains("settings not saved")) onError(); }
+    }
 }

@@ -294,4 +294,48 @@ public class APIClientTests
         Assert.Equal(ApiErrorKind.TooLarge, e.Kind);
         Assert.Equal(25 * 1024 * 1024, ApiClient.DownloadLimit);
     }
+
+    [Fact]
+    public async Task DownloadStopsReadingAtTheCap()
+    {
+        // A body with no length that never ends: the client must stop near the cap, not buffer it all.
+        var body = new EndlessStream();
+        var client = new ApiClient(new BodyHandler(body), Base, () => "t");
+        var e = await Assert.ThrowsAsync<ApiException>(() => client.DownloadAsync("https://capture.example.test/i/x.png?t=abc"));
+        Assert.Equal(ApiErrorKind.TooLarge, e.Kind);
+        Assert.True(body.BytesRead < ApiClient.DownloadLimit + 1024 * 1024, $"read {body.BytesRead} bytes");
+    }
+
+    [Theory]
+    [InlineData("https://elsewhere.test/i/x.png")]
+    [InlineData("https://example.test.evil.test/i/x.png")]
+    [InlineData("https://notexample.test/i/x.png")]
+    public async Task DownloadRefusesHostsOutsideTheAPIsDomain(string address)
+    {
+        var stub = new StubHandler(new StubReply.Http(200, "png"));
+        var e = await Assert.ThrowsAsync<ApiException>(() => Client(stub).DownloadAsync(address));
+        Assert.Equal(ApiErrorKind.Rejected, e.Kind);
+        Assert.Empty(stub.Requests);
+    }
+
+    sealed class BodyHandler(Stream body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StreamContent(body) });
+    }
+
+    sealed class EndlessStream : Stream
+    {
+        public long BytesRead;
+        public override int Read(byte[] buffer, int offset, int count) { BytesRead += count; return count; }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => BytesRead; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }
