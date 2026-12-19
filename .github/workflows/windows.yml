@@ -1,15 +1,12 @@
-# GitHub Actions template for Capture for Windows.
-# Copy to .github/workflows/windows.yml once windows/Capture.slnx exists (Phase 0).
-# Signing (Azure Artifact Signing, see docs/SIGNING.md) and Velopack packing are added in Phase 5,
-# with a service principal's AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET in Actions secrets.
+# The public repo's CI: copied to .github/workflows/windows.yml by bin/publish-public-repos.sh, where
+# the repo root is this windows/ folder. Keep it in step with the private repo's own
+# .github/workflows/windows.yml, which runs the same checks from the monorepo root.
 name: windows
 
 on:
   push:
     branches: [main]
-    paths: ['windows/**', '.github/workflows/windows.yml']
   pull_request:
-    paths: ['windows/**', '.github/workflows/windows.yml']
 
 jobs:
   check:
@@ -19,7 +16,7 @@ jobs:
       matrix:
         include:
           - runner: windows-latest      # x64
-          - runner: windows-11-arm      # ARM64 (verify the runner label is available to this repo)
+          - runner: windows-11-arm      # ARM64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -28,10 +25,10 @@ jobs:
           dotnet-version: '10.0.x'
       - name: check
         shell: pwsh
-        run: windows/bin/check.ps1
+        run: bin/check.ps1
       - name: test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: check-${{ matrix.runner }}
-          path: windows/artifacts/check/
+          path: artifacts/check/

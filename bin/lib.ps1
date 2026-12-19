@@ -29,6 +29,8 @@ function Write-Summary([string]$Status) {
 
 # The repo root (two levels up from windows\bin).
 function Get-RepoRoot { (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
+# The Windows app's own folder (the one holding bin\): windows\ in the monorepo, the root of the public repo.
+function Get-WindowsRoot { (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
 
 # The x64 Azure.CodeSigning.Dlib.dll that signtool loads (docs\SIGNING.md). Newer client tools put it at the top
 # of their folder rather than under x64\, so it's picked by its PE machine type (0x8664), not by its path.

@@ -9,7 +9,7 @@
 param([Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Files)
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\lib.ps1"
-$metadata = Join-Path (Get-RepoRoot) 'windows\signing\metadata.json'
+$metadata = Join-Path (Get-WindowsRoot) 'signing\metadata.json'
 $failed = 0
 
 Write-Banner 'Capture sign'

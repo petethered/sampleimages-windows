@@ -1,0 +1,14 @@
+# What bin/publish-public-repos.sh adds to the public sampleimages-windows repo besides windows/ itself.
+# Paths in the private repo, one per line. docs/specs/ → docs/specs/, plans/ → docs/plans/.
+# A new doc is one more line; listing an old doc rewrites published history (needs Pete's go).
+docs/specs/2026-12-14-capture-design.md
+docs/specs/2026-12-18-public-client-repos-design.md
+docs/plans/2026-12-14-capture-windows.md
+docs/plans/2026-12-14-capture-windows-phase2.md
+docs/plans/2026-12-14-capture-windows-phase3.md
+docs/plans/2026-12-14-capture-windows-phase4.md
+docs/plans/2026-12-15-capture-windows-phase5.md
+docs/plans/2026-12-14-capture-windows-phase6.md
+docs/plans/2026-12-18-public-client-repos.md
+.claude/agents/csharp-code-reviewer.md
+.claude/agents/csharp-static-analysis.md

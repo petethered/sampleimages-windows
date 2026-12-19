@@ -12,7 +12,7 @@
 param([string]$Filter)
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\lib.ps1"
-$win = Join-Path (Get-RepoRoot) 'windows'
+$win = Get-WindowsRoot
 $sln = Get-ChildItem $win -Filter 'Capture.sln*' -File | Select-Object -First 1
 $failed = 0
 

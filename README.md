@@ -1,25 +1,45 @@
-# Capture for Windows
+# SampleImages for Windows
 
-Not built yet. This folder is the handoff for an agent working on a Windows PC: the spec, the API and behaviour references, the porting map, the design and the machine setup.
+<img src="docs/images/icon.png" alt="SampleImages icon" width="96" align="right">
 
-Start here:
-1. Set up the machine: `docs/SETUP.md`, then `bin\setup.ps1`.
-2. Point Claude Code at `windows/CLAUDE.md`.
+Every screenshot becomes a link you can paste anywhere, including into an AI coding session running over SSH, where you can't paste an image.
 
-| File | What it is |
-|---|---|
-| `CLAUDE.md` | Agent instructions: stack, layout, rules, open decisions, Windows facts |
-| `docs/SPEC.md` | What v1 does and doesn't do, plus the phases |
-| `docs/BEHAVIOR.md` | What the Mac app does, as the spec the Windows app matches |
-| `docs/API.md` | The API as a desktop client uses it |
-| `docs/PORTING.md` | Mac files and tests → Windows projects and tests |
-| `docs/DESIGN.md` | Flyout and settings design: tokens, layout, copy |
-| `docs/SETUP.md` | Tools, repo, credentials, first prompt |
-| `docs/SIGNING.md` | Azure Artifact Signing: account, tools, `bin/sign.ps1`, CI |
-| `bin/setup.ps1` | Checks the machine (`-Install` to winget the missing tools) |
-| `bin/check.ps1` | Build + tests + privacy log check |
-| `bin/sign.ps1` | Sign files with MEEZER LLC's certificate and verify |
-| `signing/metadata.json` | The signing account's endpoint, account and profile names |
-| `ci/windows.yml` | GitHub Actions template (x64 + ARM64) |
+[![windows](https://github.com/petethered/sampleimages-windows/actions/workflows/windows.yml/badge.svg)](https://github.com/petethered/sampleimages-windows/actions/workflows/windows.yml)
 
-Background: the feasibility report, https://claude.ai/artifact/C6dGSUiqbY8XnYHpaAyAtF.
+**Download:** [sampleimages.com/download](https://sampleimages.com/download) (Windows 10 and 11, x64 and ARM64; signed, updates itself).
+The Mac version lives in [sampleimages-mac](https://github.com/petethered/sampleimages-mac).
+
+## What it does
+
+- **A tray app that captures in the background:** screenshots (Win+PrtScn, the Screenshots folder), images you copy, and images shared to it from Snipping Tool or Explorer, or dropped on its window.
+- **Copies a link, not a file.** Ctrl+Shift+4 opens Snipping Tool and puts the new screenshot's link on the clipboard. "Copy for AI paste" adds the app, the window title, the page address and the text in the image.
+- **Reads the text in every capture** on the PC (Windows OCR), so captures are searchable.
+- **Stays in sync** with your other devices within a couple of seconds, and follows the Windows light, dark and contrast themes.
+
+## How this was built
+
+I built SampleImages with [Claude Code](https://claude.com/claude-code) agents doing most of the typing, and me deciding what gets built and checking that it's right. The Windows app was a port of the Mac app done by an agent on a Windows PC, working from written documents rather than from the Mac code alone:
+
+- [docs/BEHAVIOR.md](docs/BEHAVIOR.md): what the Mac app does, written as the spec the Windows app matches.
+- [docs/API.md](docs/API.md) and [docs/DESIGN.md](docs/DESIGN.md): the API as a desktop client uses it, and the look.
+- [docs/plans/](docs/plans/): the phase-by-phase plans, each task with the tests that prove it.
+- [docs/API-CHANGES.md](docs/API-CHANGES.md): how the Windows agent asked the Mac session for server changes, and how each was marked live.
+- [CLAUDE.md](CLAUDE.md): what the agent reads before touching the code.
+
+Every change starts with a test that fails, and the work ends with one review by independent agents that only report, never edit ([.claude/agents/](.claude/agents/)). Each finding is checked against the code before one fix pass. For an example, see the commits "Windows: tests for review findings (expected to fail)" and "Windows: fixes from the full review": eleven tests failed on CI first, including the one that showed why an older test was flaky, and then passed.
+
+The history is the real one, with private details (accounts, server names) replaced.
+
+## Build and test
+
+Requires the .NET 10 SDK on Windows.
+
+```powershell
+bin\check.ps1     # build (warnings are errors), unit tests, privacy check on log calls
+```
+
+The solution has `Capture.Core` (the testable logic: capture pipeline, upload queue, API client, realtime, settings), `Capture.App` (the WPF tray app and its Windows adapters), `Capture.Share` (the Share target) and their tests. "Capture" was the product's name before it became SampleImages; code names, the package ID and storage folders kept it so installed copies keep their settings and sign-in.
+
+## Licence
+
+Copyright © 2026 Peter Azuolas. All rights reserved. The code is published to be read, not reused; see [LICENSE](LICENSE).

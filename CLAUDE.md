@@ -48,7 +48,7 @@ Tests run on Microsoft.Testing.Platform (opted in by `windows/global.json`), so 
 - OCR through `Windows.Media.Ocr` (WinRT, via the `net10.0-windows10.0.19041.0` TFM).
 - Check every package version on NuGet when you add it. Versions in these docs are what was current in Dec 2026 **(verify)**.
 
-## Layout (to create in Phase 0)
+## Layout
 
 ```
 windows/
@@ -57,13 +57,15 @@ windows/
   src/Capture.Core/            # net10.0, NO Windows APIs: API client, models, multipart, upload queue,
                                # local store, link policy, AI paste formatter, SSE parser, realtime rules,
                                # clipboard-filter decisions, engine orchestration. Builds and tests on any OS.
+  src/Capture.Share/           # the Share target exe (carries the package identity; see Releasing)
   src/Capture.App/             # net10.0-windows10.0.19041.0, WPF exe: tray, flyout, settings, HUD,
                                # clipboard listener, Screenshots-folder watcher, hotkey, OCR, context,
                                # token store (DPAPI / Credential Manager), launch at login.
   tests/Capture.Core.Tests/    # xUnit v3, ports of mac/Tests/CaptureCoreTests (see PORTING.md)
   tests/Capture.App.Tests/     # net10.0-windows: the OS adapters behind their interfaces
-  bin/                         # setup.ps1, check.ps1, lib.ps1 (scripts, not build output)
-  ci/windows.yml               # GitHub Actions template; copy to .github/workflows/ when the solution exists
+  bin/                         # setup, check, sign, release (+ their libs and tests), live-cleanup
+  packaging/                   # the share package's manifest and assets
+  ci/windows.yml               # the public repo's CI; the private repo runs .github/workflows/windows.yml (keep them in step)
   docs/
 ```
 
