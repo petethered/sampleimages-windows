@@ -56,13 +56,20 @@ windows/
   Directory.Build.props        # net10.0, nullable, TreatWarningsAsErrors, LangVersion latest
   src/Capture.Core/            # net10.0, NO Windows APIs: API client, models, multipart, upload queue,
                                # local store, link policy, AI paste formatter, SSE parser, realtime rules,
-                               # clipboard-filter decisions, engine orchestration. Builds and tests on any OS.
+                               # clipboard-filter decisions. Builds and tests on any OS.
+    Engine/                    # CaptureEngine, the façade, over DropBatcher, LinkCopier and RemoteSync
+                               # (they share its state and its one lock through IEngineContext)
+  src/Capture.Shared/          # library: what both exes run (data folder, log file, share inbox, pipe
+                               # handoff, breakaway start). No manifest, so no package identity.
   src/Capture.Share/           # the Share target exe (carries the package identity; see Releasing)
   src/Capture.App/             # net10.0-windows10.0.19041.0, WPF exe: tray, flyout, settings, HUD,
                                # clipboard listener, Screenshots-folder watcher, hotkey, OCR, context,
                                # token store (DPAPI / Credential Manager), launch at login.
+    Model/                     # AppModel, built from AppServices (Core, Inputs, Background), over
+                               # AccountSession, RealtimeRunner and SnipCoordinator (via IAppModelState)
   tests/Capture.Core.Tests/    # xUnit v3, ports of mac/Tests/CaptureCoreTests (see PORTING.md)
   tests/Capture.App.Tests/     # net10.0-windows: the OS adapters behind their interfaces
+  tests/Capture.TestSupport/   # library: fakes (one per file), fixtures, TempFolder, EngineHarness
   bin/                         # setup, check, sign, release (+ their libs and tests), live-cleanup
   packaging/                   # the share package's manifest and assets
   ci/windows.yml               # the public repo's CI; the private repo runs .github/workflows/windows.yml (keep them in step)
@@ -70,6 +77,8 @@ windows/
 ```
 
 Keep `Capture.Core` free of Windows APIs. Each OS-bound piece goes behind an interface in Core (`IClipboardSource`, `IClipboardWriter`, `IScreenshotFolder`, `IContextReader`, `IImageNormalizer`, `IImageAnalyzer`, `ITokenStore`, `ILoginItem`; time is .NET's `TimeProvider`) and is implemented in App. That mirrors the Mac's CaptureCore/Capture split, so Core's tests are ports of the Swift tests.
+
+No project compiles another project's files. Code both exes need goes in `Capture.Shared`; helpers both test projects need go in `Capture.TestSupport`. `App.xaml.cs` is the composition root: it builds the real `AppServices`, and tests build theirs with `TestServices.Build`. A service that can be missing (hotkey, Snipping Tool launcher, realtime, updates) is passed as `null` on purpose; there are no defaults.
 
 ## Commands (from the repo root, PowerShell 7)
 
@@ -166,7 +175,7 @@ What it does:
 
 **The share target** works only in an installed, signed copy: Windows accepts the share package only once it's signed, and its Publisher must match the certificate's subject exactly (`CN=MEEZER LLC, O=MEEZER LLC, L=Las Vegas, S=Nevada, C=US`, also in `src\Capture.Share\app.manifest`). Only `Capture.Share.exe` carries the package identity: Velopack runs its hooks as `Capture.exe`, and a hook with the identity couldn't re-register the package on update (the relaunch failed with 0x80073CF9; found updating 1.0.0 to 1.0.1). A share starts `Capture.Share.exe` with a `ShareOperation`:
 1. It copies the images into `%LOCALAPPDATA%\Capture\share\<id>\`.
-2. It hands the paths to the running app over a current-user pipe, or starts `Capture.exe --share` with the desktop-app breakaway policy (`Platform\BreakawayProcess.cs`), so the app isn't a child inside the package; it picks them up from the inbox without opening the flyout. If that fails too, a message says the share will upload next time. `Capture.exe` and the hooks log a loud error if they ever run with the package identity (`PackageIdentity`), and at start an installed copy re-registers the share package if it's missing or older than the app.
+2. It hands the paths to the running app over a current-user pipe, or starts `Capture.exe --share` with the desktop-app breakaway policy (`Capture.Shared\BreakawayProcess.cs`), so the app isn't a child inside the package; it picks them up from the inbox without opening the flyout. If that fails too, a message says the share will upload next time. `Capture.exe` and the hooks log a loud error if they ever run with the package identity (`PackageIdentity`), and at start an installed copy re-registers the share package if it's missing or older than the app.
 3. The running copy uploads them like a drop (no context), copies the links and deletes the copies.
 
 This was verified live on 2026-12-15, from Snipping Tool and Explorer.

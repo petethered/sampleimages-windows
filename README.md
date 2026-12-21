@@ -38,7 +38,7 @@ Requires the .NET 10 SDK on Windows.
 bin\check.ps1     # build (warnings are errors), unit tests, privacy check on log calls
 ```
 
-The solution has `Capture.Core` (the testable logic: capture pipeline, upload queue, API client, realtime, settings), `Capture.App` (the WPF tray app and its Windows adapters), `Capture.Share` (the Share target) and their tests. "Capture" was the product's name before it became SampleImages; code names, the package ID and storage folders kept it so installed copies keep their settings and sign-in.
+The solution has `Capture.Core` (the testable logic: capture pipeline, upload queue, API client, realtime, settings), `Capture.App` (the WPF tray app and its Windows adapters), `Capture.Share` (the Share target), `Capture.Shared` (the code those two exes both run), their tests and `Capture.TestSupport` (the fakes the tests share). "Capture" was the product's name before it became SampleImages; code names, the package ID and storage folders kept it so installed copies keep their settings and sign-in.
 
 ## Licence
 
