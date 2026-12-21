@@ -3,17 +3,6 @@ using System.Text;
 
 namespace Capture.Core;
 
-public enum LogLevel { Debug, Info, Warn, Error }
-
-/// <summary>Where log lines go. The app writes a daily file; the default drops everything.</summary>
-public interface ILogSink
-{
-    void Write(LogLevel level, string line);
-}
-
-/// <summary>A value that is safe to log as is: wrap it with <see cref="Log.Public"/>.</summary>
-public readonly record struct PublicValue(object? Value);
-
 /// <summary>
 /// The app's only logger. <c>{Name}</c> holes are filled in order. Every value is written as
 /// <c>&lt;private&gt;</c> unless it can't carry user text (numbers, bools, enums, types) or is
