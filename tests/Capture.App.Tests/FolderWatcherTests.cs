@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Capture.App.Platform;
 using Capture.Core.Settings;
+using Capture.Core.Tests;
 
 namespace Capture.App.Tests;
 
@@ -13,7 +14,7 @@ public sealed class FolderWatcherTests : IDisposable
     public void Dispose()
     {
         watcher?.Dispose();
-        try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        TempFolder.Remove(dir);
     }
 
     ScreenshotFolder Watch(Func<string?>? locate = null, FolderWatchMode mode = FolderWatchMode.Auto, double recheck = 60)
@@ -193,6 +194,6 @@ public class ScreenshotSettingsTests
             w.Apply(FolderWatchMode.Auto);
             Assert.True(w.Watching);
         }
-        finally { Directory.Delete(dir, recursive: true); }
+        finally { TempFolder.Remove(dir); }
     }
 }

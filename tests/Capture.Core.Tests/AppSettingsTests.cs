@@ -7,7 +7,7 @@ public sealed class AppSettingsTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("capture-settings-").FullName;
     string FreshPath() => Path.Combine(dir, $"settings-{Guid.NewGuid():N}.json");
-    public void Dispose() => Directory.Delete(dir, recursive: true);
+    public void Dispose() => TempFolder.Remove(dir);
 
     [Fact]
     public void DefaultsAreSpecValues()
@@ -152,7 +152,8 @@ public class AppSettingsUpdateTests
     [Fact]
     public void UpdateSettingsDefaultAndRoundTrip()
     {
-        var dir = Fixtures.TempDir();
+        using var dirFolder = new TempFolder();
+        var dir = dirFolder.Path;
         var path = Path.Combine(dir, "settings.json");
         var s = Capture.Core.Settings.AppSettings.Load(path);
         Assert.True(s.CheckUpdates);
@@ -162,7 +163,6 @@ public class AppSettingsUpdateTests
         var again = Capture.Core.Settings.AppSettings.Load(path);
         Assert.False(again.CheckUpdates);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_797_000_000), again.LastUpdateCheck);
-        Directory.Delete(dir, true);
     }
 
 }

@@ -65,6 +65,6 @@ public class KeyComboTests
             Assert.Null(AppSettings.Load(path).Hotkey);
             Assert.Contains("\"hotkey\": \"\"", File.ReadAllText(path));
         }
-        finally { Directory.Delete(dir, recursive: true); }
+        finally { TempFolder.Remove(dir); }
     }
 }

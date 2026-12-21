@@ -24,14 +24,18 @@ public class BreakawayProcessTests
     [Fact]
     public void StartsAProcess()
     {
-        var marker = Path.Combine(Fixtures.TempDir(), "ran.txt");
+        using var folder = new TempFolder();
+        var marker = Path.Combine(folder.Path, "ran.txt");
         Assert.True(BreakawayProcess.Start(Cmd, $"/c echo ok> \"{marker}\""));
         Assert.True(SpinWait.SpinUntil(() => File.Exists(marker), TimeSpan.FromSeconds(10)), "the started process ran");
     }
 
     [Fact]
-    public void AMissingExeIsReportedNotThrown() =>
-        Assert.False(BreakawayProcess.Start(Path.Combine(Fixtures.TempDir(), "missing.exe"), ""));
+    public void AMissingExeIsReportedNotThrown()
+    {
+        using var folder = new TempFolder();
+        Assert.False(BreakawayProcess.Start(Path.Combine(folder.Path, "missing.exe"), ""));
+    }
 }
 
 public class ShareFlowTests
@@ -48,7 +52,8 @@ public class ShareFlowTests
     [Fact]
     public async Task WithoutAShareNothingHappens()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var sent = false; var started = false;
         var outcome = await ShareFlow.RunAsync(null, inbox, _ => { sent = true; return Task.FromResult(true); }, () => started = true);
         Assert.Equal(ShareOutcome.NoShare, outcome);
@@ -59,7 +64,8 @@ public class ShareFlowTests
     [Fact]
     public async Task NothingCollectedSendsNothing()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var data = new FakeSharedData();
         data.Files.Add(("notes.txt", "hi"u8.ToArray()));
         var sent = false;
@@ -72,7 +78,8 @@ public class ShareFlowTests
     [Fact]
     public async Task TheRunningAppTakesItOverThePipe()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         IReadOnlyList<string> got = [];
         var started = false;
         var outcome = await ShareFlow.RunAsync(OneImage(), inbox, p => { got = p; return Task.FromResult(true); }, () => started = true);
@@ -84,7 +91,8 @@ public class ShareFlowTests
     [Fact]
     public async Task WithNoAppListeningItStartsTheApp()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var started = false;
         var outcome = await ShareFlow.RunAsync(OneImage(), inbox, _ => Task.FromResult(false), () => started = true);
         Assert.Equal(ShareOutcome.Started, outcome);
@@ -95,7 +103,8 @@ public class ShareFlowTests
     [Fact]
     public async Task WhenTheAppCantStartTheImagesWaitAndThePersonIsTold()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var outcome = await ShareFlow.RunAsync(OneImage(), inbox, _ => Task.FromResult(false), () => false);
         Assert.Equal(ShareOutcome.StartFailed, outcome);
         Assert.Single(ShareInbox.Pending(inbox));
@@ -118,7 +127,8 @@ public class StalePartialShareTests
     [Fact]
     public void PartialSharesOlderThanTenMinutesAreDeleted()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var now = DateTime.UtcNow;
         var old = Directory.CreateDirectory(Path.Combine(inbox, "a" + ShareInbox.PartialSuffix));
         var fresh = Directory.CreateDirectory(Path.Combine(inbox, "b" + ShareInbox.PartialSuffix));
@@ -130,7 +140,6 @@ public class StalePartialShareTests
         Assert.True(Directory.Exists(fresh.FullName));
         Assert.True(Directory.Exists(complete.FullName));
         Assert.Equal(0, ShareInbox.RemoveStalePartials(Path.Combine(inbox, "missing"), now));
-        Directory.Delete(inbox, true);
     }
 }
 

@@ -79,7 +79,7 @@ public sealed class AppHarness : IDisposable
         return h;
     }
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    public void Dispose() => TempFolder.Remove(Root);
 
     /// <summary>Waits up to 2 s for <paramref name="condition"/>; returns whether it came true.</summary>
     public static async Task<bool> Eventually(Func<bool> condition)

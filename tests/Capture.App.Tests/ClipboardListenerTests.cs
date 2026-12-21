@@ -1,6 +1,7 @@
 using Capture.App.Platform;
 using Capture.Core.Inputs;
 using Capture.Core.Settings;
+using Capture.Core.Tests;
 
 namespace Capture.App.Tests;
 
@@ -99,7 +100,7 @@ public sealed class ClipboardListenerTests
             Assert.Equal(Png, Assert.Single(seen).Data);
             Assert.Equal(Png, File.ReadAllBytes(file));
         }
-        finally { Directory.Delete(dir, recursive: true); }
+        finally { TempFolder.Remove(dir); }
     }
 
     [Fact]

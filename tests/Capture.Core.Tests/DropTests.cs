@@ -20,7 +20,7 @@ public sealed class DropReaderTests : IDisposable
 
     static List<DroppedImage> Images(IReadOnlyList<DropItem> items) => [.. items.OfType<DropItem.Image>().Select(i => i.Value)];
 
-    public void Dispose() => Directory.Delete(dir, recursive: true);
+    public void Dispose() => TempFolder.Remove(dir);
 
     [Fact]
     public void ReadsImageFilesInOrderWithNames()

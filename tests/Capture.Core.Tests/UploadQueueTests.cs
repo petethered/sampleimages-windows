@@ -8,7 +8,7 @@ namespace Capture.Core.Tests;
 public sealed class UploadQueueTests : IDisposable
 {
     readonly string root = Fixtures.TempDir();
-    public void Dispose() => Directory.Delete(root, recursive: true);
+    public void Dispose() => TempFolder.Remove(root);
 
     static readonly DateTimeOffset Now = DateTimeOffset.FromUnixTimeSeconds(5_000);
 

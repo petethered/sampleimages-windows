@@ -6,7 +6,7 @@ namespace Capture.Core.Tests;
 public sealed class LocalStoreTests : IDisposable
 {
     readonly string root = Fixtures.TempDir();
-    public void Dispose() => Directory.Delete(root, recursive: true);
+    public void Dispose() => TempFolder.Remove(root);
 
     [Fact]
     public async Task PersistsAcrossReload()

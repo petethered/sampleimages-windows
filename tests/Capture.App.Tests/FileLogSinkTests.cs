@@ -1,13 +1,14 @@
 using Capture.App.Platform;
 using Capture.Core;
 using Microsoft.Extensions.Time.Testing;
+using Capture.Core.Tests;
 
 namespace Capture.App.Tests;
 
 public sealed class FileLogSinkTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("capture-logs-").FullName;
-    public void Dispose() => Directory.Delete(dir, recursive: true);
+    public void Dispose() => TempFolder.Remove(dir);
 
     [Fact]
     public void RollsDailyAndKeepsSevenDays()

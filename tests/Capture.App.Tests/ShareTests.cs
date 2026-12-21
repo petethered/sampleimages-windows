@@ -31,7 +31,8 @@ public class ShareReceiverTests
     [Fact]
     public async Task SharedFilesAreCopiedBeforeCompleting()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         string[] seen = [];
         var data = new FakeSharedData { OnCompleted = () => seen = Directory.GetFiles(inbox, "*", SearchOption.AllDirectories) };
         data.Files.Add(("Screenshot 2026-12-15.png", Png));
@@ -45,42 +46,41 @@ public class ShareReceiverTests
         Assert.Equal(Png, File.ReadAllBytes(path));
         Assert.Equal(Path.GetFileName(path), Path.GetFileName(copied));
         Assert.Equal(paths, ShareInbox.Pending(inbox));
-        Directory.Delete(inbox, true);
     }
 
     [Fact]
     public async Task SharedBitmapBecomesAFile()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var paths = await ShareReceiver.CollectAsync(new FakeSharedData { Bitmap = Png }, inbox);
         var path = Assert.Single(paths);
         Assert.EndsWith(".png", path);
         Assert.Equal(Png, File.ReadAllBytes(path));
-        Directory.Delete(inbox, true);
     }
 
     [Fact]
     public async Task NothingUsableStillCompletes()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var data = new FakeSharedData();
         data.Files.Add(("notes.txt", "hello"u8.ToArray()));
         Assert.Empty(await ShareReceiver.CollectAsync(data, inbox));
         Assert.True(data.Completed);
-        Directory.Delete(inbox, true);
     }
 
     [Fact]
     public async Task TwoSharesWithTheSameNameDontCollide()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var a = new FakeSharedData(); a.Files.Add(("shot.png", Png));
         var b = new FakeSharedData(); b.Files.Add(("shot.png", [.. Png, 9]));
         var first = await ShareReceiver.CollectAsync(a, inbox);
         var second = await ShareReceiver.CollectAsync(b, inbox);
         Assert.NotEqual(first[0], second[0]);
         Assert.Equal(2, ShareInbox.Pending(inbox).Count);
-        Directory.Delete(inbox, true);
     }
 }
 
@@ -97,14 +97,14 @@ public class ShareHandoffTests
     [Fact]
     public async Task ShareHandsFilesToTheRunningCopy()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var pipe = "capture-test-" + Guid.NewGuid().ToString("N");
         var got = new TaskCompletionSource<IReadOnlyList<string>>();
         using var listener = ShareHandoff.Listen(pipe, inbox, paths => got.TrySetResult(paths));
         var file = Path.Combine(inbox, "one", "shot.png");
         Assert.True(await ShareHandoff.TrySendAsync(pipe, [file]));
         Assert.Equal([file], await got.Task.WaitAsync(TimeSpan.FromSeconds(5)));
-        Directory.Delete(inbox, true);
     }
 
     [Fact]
@@ -119,7 +119,8 @@ public class ShareHandoffTests
     [Fact]
     public async Task PipeIgnoresPathsOutsideTheShareFolder()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var pipe = "capture-test-" + Guid.NewGuid().ToString("N");
         var got = new TaskCompletionSource<IReadOnlyList<string>>();
         using var listener = ShareHandoff.Listen(pipe, inbox, paths => got.TrySetResult(paths));
@@ -127,7 +128,6 @@ public class ShareHandoffTests
         Assert.True(await ShareHandoff.TrySendAsync(pipe,
             [@"C:\Windows\secret.png", Path.Combine(inbox, "..", "escape.png"), inbox + "-sibling\\x.png", inside]));
         Assert.Equal([inside], await got.Task.WaitAsync(TimeSpan.FromSeconds(5)));
-        Directory.Delete(inbox, true);
     }
 }
 
@@ -162,42 +162,42 @@ public class ShareInboxTests
     [Fact]
     public void PendingSharesAreFoundAtStartup()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         Directory.CreateDirectory(Path.Combine(inbox, "a"));
         Directory.CreateDirectory(Path.Combine(inbox, "b"));
         File.WriteAllBytes(Path.Combine(inbox, "a", "one.png"), [1]);
         File.WriteAllBytes(Path.Combine(inbox, "b", "two.jpg"), [2]);
         Assert.Equal(2, ShareInbox.Pending(inbox).Count);
         Assert.Empty(ShareInbox.Pending(Path.Combine(inbox, "missing")));
-        Directory.Delete(inbox, true);
     }
 
     [Fact]
     public void PendingSkipsSharesStillBeingWrittenAndStrayRootFiles()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         Directory.CreateDirectory(Path.Combine(inbox, "abc" + ShareInbox.PartialSuffix));
         File.WriteAllBytes(Path.Combine(inbox, "abc" + ShareInbox.PartialSuffix, "half.png"), [1]);
         File.WriteAllBytes(Path.Combine(inbox, "stray.png"), [2]);
         Assert.Empty(ShareInbox.Pending(inbox));
-        Directory.Delete(inbox, true);
     }
 
     [Fact]
     public void RemoveDeletesOnlyShareFoldersInsideTheInbox()
     {
-        var inbox = Fixtures.TempDir();
+        using var inboxFolder = new TempFolder();
+        var inbox = inboxFolder.Path;
         var share = Path.Combine(inbox, "one");
         Directory.CreateDirectory(share);
         File.WriteAllBytes(Path.Combine(share, "a.png"), [1]);
-        var outside = Fixtures.TempDir();
+        using var outsideFolder = new TempFolder();
+        var outside = outsideFolder.Path;
         File.WriteAllBytes(Path.Combine(outside, "b.png"), [2]);
         ShareInbox.Remove(inbox, [Path.Combine(share, "a.png"), Path.Combine(outside, "b.png")]);
         Assert.False(Directory.Exists(share));
         Assert.True(Directory.Exists(inbox));
         Assert.True(File.Exists(Path.Combine(outside, "b.png")));
-        Directory.Delete(inbox, true);
-        Directory.Delete(outside, true);
     }
 }
 

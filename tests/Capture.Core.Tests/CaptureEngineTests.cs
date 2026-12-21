@@ -58,7 +58,7 @@ public sealed class EngineHarness : IDisposable
         return r;
     }
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    public void Dispose() => TempFolder.Remove(Root);
 }
 
 public class CaptureEngineTests
