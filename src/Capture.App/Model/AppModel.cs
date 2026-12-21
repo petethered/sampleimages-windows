@@ -5,10 +5,8 @@ using Capture.Core.Auth;
 using Capture.Core.Hotkey;
 using Capture.App.Platform;
 using Capture.Core.Inputs;
-using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
-using Capture.Core.Updates;
 
 namespace Capture.App;
 
@@ -16,63 +14,49 @@ namespace Capture.App;
 public enum TrayState { Idle, Uploading, Warning, Paused }
 
 /// <summary>
-/// The app's state and wiring: the account (sign in, sign out, a revoked token), the capture
-/// sources feeding the engine, the upload loop, and waking from sleep (BEHAVIOR.md §11–12).
+/// The app's state, which the views bind to, and its wiring: the capture sources feeding the engine,
+/// the upload loop, and waking from sleep (BEHAVIOR.md §11–12). The account, live updates and the
+/// shortcut are done by <see cref="AccountSession"/>, <see cref="RealtimeRunner"/> and
+/// <see cref="SnipCoordinator"/>, behind the members here.
 /// </summary>
-public sealed partial class AppModel : ObservableObject
+public sealed partial class AppModel : ObservableObject, IAppModelState
 {
-    public const string TokenSaveFailed = "Couldn't save the sign-in to Credential Manager.";
+    public const string TokenSaveFailed = AccountSession.TokenSaveFailed;
 
     readonly AppSettings settings;
     readonly ITokenStore tokens;
-    readonly ICaptureApi api;
     readonly LocalStore store;
     readonly UploadQueue queue;
     readonly CaptureEngine engine;
     readonly IClipboardSource clipboard;
     readonly IScreenshotFolder folder;
     readonly IContextReader context;
-    readonly Action<Action> post;
-    readonly RealtimeClient? realtime;
-    readonly IGlobalHotkey? hotkey;
-    readonly ISnipLauncher? snips;
-    readonly SnipSession snip;
-    readonly TimeProvider time;
     readonly IRemoteImageFetcher fetcher;
-    /// <summary>The app in front when the hotkey was pressed: the snip's context, not Snipping Tool's.</summary>
-    FrontApp? snipFront;
-    /// <summary>Pauses the clipboard again if a snip is cancelled while capture is paused.</summary>
-    ITimer? snipExpiry;
-    readonly Lock realtimeGate = new();
+    readonly Action<Action> post;
+    readonly AccountSession account;
+    readonly RealtimeRunner realtime;
+    readonly SnipCoordinator snipper;
     CancellationTokenSource? running;
     Task? loop;
-    CancellationTokenSource? realtimeRun;
-    Task? realtimeLoop;
 
     /// <param name="post">Runs a state change on the UI thread (tests run it inline).</param>
-    /// <param name="realtime">Live updates from other devices; none when null.</param>
-    public AppModel(AppSettings settings, ITokenStore tokens, ICaptureApi api, LocalStore store, UploadQueue queue, CaptureEngine engine,
-        IClipboardSource clipboard, IScreenshotFolder folder, IContextReader context, Action<Action>? post = null, RealtimeClient? realtime = null,
-        IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, TimeProvider? time = null, IRemoteImageFetcher? fetcher = null,
-        IUpdateSource? updates = null)
+    public AppModel(AppServices services, Action<Action> post)
     {
-        this.fetcher = fetcher ?? new RemoteImageFetcher();
-        this.realtime = realtime;
-        this.hotkey = hotkey;
-        this.snips = snips;
-        this.time = time ?? TimeProvider.System;
-        snip = new SnipSession(this.time);
-        if (hotkey is not null) hotkey.Pressed += OnHotkeyPressed;
-        this.settings = settings; this.tokens = tokens; this.api = api; this.store = store; this.queue = queue;
-        this.engine = engine; this.clipboard = clipboard; this.folder = folder; this.context = context;
-        this.post = post ?? (a => a());
+        var (core, inputs, background) = (services.Core, services.Inputs, services.Background);
+        settings = core.Settings; tokens = core.Tokens; store = core.Store; queue = core.Queue; engine = core.Engine;
+        fetcher = core.Fetcher;
+        clipboard = inputs.Clipboard; folder = inputs.Folder; context = inputs.Context;
+        this.post = post;
+        snipper = new SnipCoordinator(this, settings, clipboard, context, inputs.Hotkey, inputs.Snips, engine, core.Time);
+        realtime = new RealtimeRunner(this, background.Realtime, engine, tokens, LoadAccountAsync);
+        account = new AccountSession(this, tokens, core.Api, queue, engine, realtime);
         SignedIn = tokens.Read() is not null;
         engine.SignedIn = SignedIn;
         Paused = settings.Paused;
         clipboard.Paused = settings.Paused;
         TrayState = ComputeTrayState(Paused, SignedIn, store.Records);
         engine.RecordsChanged += () => this.post(() => TrayState = ComputeTrayState(Paused, SignedIn, store.Records));
-        Updates = new UpdateChecker(updates ?? new DevBuildUpdates(), settings, engine.Announce, this.time, this.post);
+        Updates = new UpdateChecker(background.Updates ?? new DevBuildUpdates(), settings, engine.Announce, core.Time, this.post);
     }
 
     /// <summary>Daily update checks and Install… (Settings → General, the flyout notice).</summary>
@@ -106,7 +90,7 @@ public sealed partial class AppModel : ObservableObject
         {
             if (!SetProperty(ref field, value)) return;
             settings.Paused = value;
-            clipboard.Paused = value && !snip.Armed;
+            clipboard.Paused = value && !snipper.Armed;
             TrayState = ComputeTrayState(value, SignedIn, store.Records);
         }
     }
@@ -126,12 +110,12 @@ public sealed partial class AppModel : ObservableObject
         loop = Task.Run(() => queue.RunAsync(async r =>
         {
             await engine.RecordDidChangeAsync(r);
-            await AfterRecordChangeAsync(r);
+            await account.AfterRecordChangeAsync(r);
         }, token));
         if (SignedIn)
         {
             _ = LoadAccountAsync();
-            StartRealtime();
+            realtime.Start();
         }
     }
 
@@ -140,11 +124,10 @@ public sealed partial class AppModel : ObservableObject
         if (running is null) return;
         clipboard.ImageCopied -= OnImageCopied;
         folder.FileAppeared -= OnFileAppeared;
-        hotkey?.Unregister();
-        snipExpiry?.Dispose();
+        snipper.Stop();
         Updates.Stop();
         // Cancel both loops before waiting on either: quitting has only a couple of seconds.
-        var realtimeStopped = StopRealtimeAsync();
+        var realtimeStopped = realtime.StopAsync();
         await running.CancelAsync().ConfigureAwait(false);
         if (loop is not null) await loop.ConfigureAwait(false);
         await realtimeStopped.ConfigureAwait(false);
@@ -154,10 +137,10 @@ public sealed partial class AppModel : ObservableObject
     void OnImageCopied(CopiedImage image)
     {
         // Only Snipping Tool's copy ends the session: after Esc, a browser's "Copy image" is ordinary.
-        var fromHotkey = image.MarkedScreenshot && snip.TryClaim();
-        if (!snip.Armed) clipboard.Paused = Paused;
+        var fromHotkey = image.MarkedScreenshot && snipper.TryClaim();
+        if (!snipper.Armed) clipboard.Paused = Paused;
         if (!fromHotkey && Paused) return;
-        var app = fromHotkey ? snipFront : image.App;
+        var app = fromHotkey ? snipper.SnipFront : image.App;
         _ = Task.Run(() => IngestAsync(image.Data, fromHotkey ? CaptureSource.Hotkey : CaptureSource.Clipboard, app, null, image.MarkedScreenshot));
     }
 
@@ -196,73 +179,6 @@ public sealed partial class AppModel : ObservableObject
         });
     }
 
-    // --- Live updates (BEHAVIOR.md §13) -------------------------------------------------------
-
-    /// <summary>Connects to the account's channel while signed in; every connect catches up.</summary>
-    void StartRealtime()
-    {
-        if (realtime is null) return;
-        lock (realtimeGate)
-        {
-            if (realtimeRun is not null) return;
-            var cts = realtimeRun = new CancellationTokenSource();
-            realtimeLoop = Task.Run(async () =>
-            {
-                try
-                {
-                    await realtime.RunAsync(e => engine.ApplyAsync(e), async _ =>
-                    {
-                        SetLive(cts, true);
-                        await engine.CatchUpAsync();
-                    }, cts.Token);
-                }
-                catch (Exception e) { Log.Error("live updates stopped: {E}", e); }
-                SetLive(cts, false);
-                var stoppedByItself = false;
-                lock (realtimeGate)
-                {
-                    if (realtimeRun == cts)
-                    {
-                        realtimeRun = null;
-                        stoppedByItself = true;
-                    }
-                }
-                if (stoppedByItself) cts.Dispose();
-                // Stopped by itself: a 401 for the token. Ask the server before signing out.
-                if (stoppedByItself && tokens.Read() is not null)
-                {
-                    try { await LoadAccountAsync(); }
-                    catch (Exception e) { Log.Error("account check after live updates stopped: {E}", e); }
-                }
-            });
-        }
-    }
-
-    /// <summary>Only the current run may change <see cref="Live"/>: an old one ending after a quick sign-out and sign-in mustn't turn it off.</summary>
-    void SetLive(CancellationTokenSource run, bool live) => post(() =>
-    {
-        CancellationTokenSource? now;
-        lock (realtimeGate) now = realtimeRun;
-        if (live) { if (now == run) Live = true; }
-        else if (now == run || now is null) Live = false;
-    });
-
-    async Task StopRealtimeAsync()
-    {
-        CancellationTokenSource? cts;
-        Task? loop;
-        lock (realtimeGate)
-        {
-            cts = realtimeRun;
-            loop = realtimeLoop;
-            realtimeRun = null;
-        }
-        if (cts is null) return;
-        await cts.CancelAsync().ConfigureAwait(false);
-        if (loop is not null) await loop.ConfigureAwait(false);
-        cts.Dispose();
-    }
-
     // --- Drops onto the flyout (BEHAVIOR.md §14) -------------------------------------------------
 
     /// <summary>What was dropped on the flyout: read, downloaded and ingested off the UI thread; links copied together once uploaded.</summary>
@@ -292,7 +208,7 @@ public sealed partial class AppModel : ObservableObject
         }
         return taken.Count;
     }
-
+    /// <summary>Share paths being ingested now.</summary>
     readonly HashSet<string> sharesInFlight = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>False when the ingest itself failed (the HUD says so).</summary>
@@ -330,178 +246,38 @@ public sealed partial class AppModel : ObservableObject
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
-    // --- Hotkey (BEHAVIOR.md §2.3) -----------------------------------------------------------
+    // --- Shortcut (SnipCoordinator, BEHAVIOR.md §2.3) -------------------------------------------
 
-    public static string TakenNotice(KeyCombo combo) => $"{combo.Display} is taken by another app. Choose another shortcut in Settings.";
-
-    /// <summary>
-    /// Opens Snipping Tool; the next copied image within a minute is the snip, captured with source
-    /// Hotkey (its link is copied once uploaded), even while capture is paused.
-    /// </summary>
-    void OnHotkeyPressed()
-    {
-        snipFront = context.Frontmost();
-        snip.Arm();
-        clipboard.Paused = false;
-        snipExpiry?.Dispose();
-        snipExpiry = time.CreateTimer(_ => post(() => { if (!snip.Armed) clipboard.Paused = Paused; }),
-            null, SnipSession.Window + TimeSpan.FromMilliseconds(1), Timeout.InfiniteTimeSpan);
-        if (snips?.Launch() == true) return;
-        snip.Cancel();
-        clipboard.Paused = Paused;
-        engine.Announce(HudMessages.SnippingToolFailed);
-    }
+    public static string TakenNotice(KeyCombo combo) => SnipCoordinator.TakenNotice(combo);
 
     /// <summary>Sets the shortcut (null turns it off). Returns an error and keeps the old one when another app holds it.</summary>
-    public string? SetHotkey(KeyCombo? combo)
-    {
-        if (combo is not { } wanted)
-        {
-            hotkey?.Unregister();
-            settings.Hotkey = null;
-            HotkeyNotice = null;
-            return null;
-        }
-        if (hotkey is null || hotkey.Register(wanted))
-        {
-            settings.Hotkey = wanted;
-            HotkeyNotice = null;
-            return null;
-        }
-        ResumeHotkey();
-        return TakenNotice(wanted);
-    }
+    public string? SetHotkey(KeyCombo? combo) => snipper.SetHotkey(combo);
 
-    /// <summary>While the recorder listens, so pressing the current shortcut records it rather than firing it.</summary>
-    public void SuspendHotkey() => hotkey?.Unregister();
+    /// <summary>While the recorder listens (see <see cref="SnipCoordinator"/>).</summary>
+    public void SuspendHotkey() => snipper.SuspendHotkey();
+    public void ResumeHotkey() => snipper.ResumeHotkey();
 
-    /// <summary>Registers the saved shortcut again; a failure shows the flyout notice.</summary>
-    public void ResumeHotkey()
-    {
-        if (hotkey is null) return;
-        if (settings.Hotkey is not { } combo)
-        {
-            HotkeyNotice = null;
-            return;
-        }
-        HotkeyNotice = hotkey.Register(combo) ? null : TakenNotice(combo);
-    }
-
-    // --- Account ---------------------------------------------------------------------------
+    // --- Account (AccountSession, BEHAVIOR.md §11) ----------------------------------------------
 
     /// <summary>Signs in and stores the device token. False on failure, with <see cref="SignInError"/> set.</summary>
-    public async Task<bool> SignInAsync(string email, string password, string deviceName)
-    {
-        SignInBusy = true;
-        SignInError = null;
-        try
-        {
-            email = email.Trim();
-            var result = await api.SignInAsync(email, password, deviceName);
-            try { tokens.Save(result.Token); }
-            catch (Exception e)
-            {
-                Log.Error("sign-in not saved to Credential Manager: {E}", e);
-                SignInError = TokenSaveFailed;
-                return false;
-            }
-            SetSignedIn(true);
-            Account = new Account(email, result.EmailVerified);
-            queue.ResumeAfterSignIn();
-            await LoadAccountAsync();
-            if (running is not null) StartRealtime();
-            return true;
-        }
-        catch (ApiException e)
-        {
-            SignInError = SignInMessage(e);
-            return false;
-        }
-        finally { SignInBusy = false; }
-    }
+    public Task<bool> SignInAsync(string email, string password, string deviceName) => account.SignInAsync(email, password, deviceName);
 
     /// <summary>Forgets the token here; no API call. Captures stay, and queued ones wait for the next sign-in.</summary>
-    public void SignOut()
-    {
-        tokens.Delete();
-        Account = null;
-        SetSignedIn(false);
-        Fire(StopRealtimeAsync, "stopping live updates");
-    }
+    public void SignOut() => account.SignOut();
 
     /// <summary>Reads /me: a 401 signs out; offline keeps what's known ("Signed in (offline)").</summary>
-    public async Task LoadAccountAsync()
-    {
-        try
-        {
-            var me = await api.MeAsync();
-            post(() => Account = me);
-            if (me.EmailVerified) queue.Kick();
-        }
-        catch (ApiException e) when (e.Kind == ApiErrorKind.Unauthorized)
-        {
-            post(SignOut);
-        }
-        catch (ApiException)
-        {
-            post(() => { if (Account is null && tokens.Read() is not null) Account = new Account("", true); });
-        }
-    }
-
-    async Task AfterRecordChangeAsync(CaptureRecord record)
-    {
-        await SignOutIfTokenRevokedAsync();
-        if (record.Status == CaptureStatus.Uploaded) await RefreshAccountIfStaleAsync();
-    }
-
-    /// <summary>
-    /// A 401 from the queue usually means the token was revoked on the web, but it can come from a
-    /// request that left before a fresh sign-in: ask the server before deleting anything.
-    /// </summary>
-    public async Task SignOutIfTokenRevokedAsync()
-    {
-        if (!queue.SignedOut || tokens.Read() is null) return;
-        try
-        {
-            await api.MeAsync();
-            queue.ResumeAfterSignIn();
-        }
-        catch (ApiException e) when (e.Kind == ApiErrorKind.Unauthorized)
-        {
-            post(SignOut);
-            engine.Announce(HudMessages.SignedOut);
-        }
-        catch (ApiException) { /* offline: the next kick or sign-in sorts it out */ }
-    }
+    public Task LoadAccountAsync() => account.LoadAccountAsync();
+    public Task SignOutIfTokenRevokedAsync() => account.SignOutIfTokenRevokedAsync();
 
     /// <summary>Waking from sleep: retry uploads now, and refresh a stale account.</summary>
     public async Task OnResumeAsync()
     {
         folder.Apply(settings.FolderWatch);
         queue.Kick();
-        await RefreshAccountIfStaleAsync();
+        await account.RefreshAccountIfStaleAsync();
     }
 
-    /// <summary>After an offline launch, or while waiting on verification, the account details are stale.</summary>
-    async Task RefreshAccountIfStaleAsync()
-    {
-        if (Account is { } a && (a.Email.Length == 0 || !a.EmailVerified)) await LoadAccountAsync();
-    }
-
-    void SetSignedIn(bool value)
-    {
-        SignedIn = value;
-        engine.SignedIn = value;
-        TrayState = ComputeTrayState(Paused, value, store.Records);
-    }
-
-    public static string SignInMessage(ApiException e) => e.Kind switch
-    {
-        ApiErrorKind.InvalidLogin => "That email and password don't match an account.",
-        ApiErrorKind.RateLimited => "Too many sign-in attempts. Wait 15 minutes and try again.",
-        ApiErrorKind.Network => "Can't reach api.sampleimages.com. Check your connection.",
-        _ => "Sign-in failed. Try again in a minute.",
-    };
+    public static string SignInMessage(ApiException e) => AccountSession.SignInMessage(e);
 
     public static TrayState ComputeTrayState(bool paused, bool signedIn, IReadOnlyList<CaptureRecord> records)
     {
@@ -509,5 +285,15 @@ public sealed partial class AppModel : ObservableObject
         if (!signedIn || records.Any(r => r.Status is CaptureStatus.Failed or CaptureStatus.Held)) return TrayState.Warning;
         if (records.Any(r => r.Status == CaptureStatus.Queued || r.Status == CaptureStatus.Uploading)) return TrayState.Uploading;
         return TrayState.Idle;
+    }
+
+    // --- What the pieces share (IAppModelState) --------------------------------------------------
+    bool IAppModelState.Running => running is not null;
+
+    void IAppModelState.SetSignedIn(bool value)
+    {
+        SignedIn = value;
+        engine.SignedIn = value;
+        TrayState = ComputeTrayState(Paused, value, store.Records);
     }
 }

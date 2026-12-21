@@ -7,6 +7,7 @@ using Capture.App.ViewModels;
 using Capture.Core;
 using Capture.Core.Api;
 using Capture.Core.Image;
+using Capture.Core.Inputs;
 using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
@@ -122,8 +123,10 @@ public partial class App : Application
         var folder = new ScreenshotFolder(ScreenshotFolder.LocateScreenshots, TimeProvider.System);
         var realtime = new RealtimeClient(api, new HttpSseTransport(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }), TimeProvider.System);
         hotkey = new GlobalHotkey(hidden);
-        var appModel = new AppModel(settings, tokens, api, store, queue, engine, listener, folder, context, Post, realtime,
-            hotkey, new SnipLauncher(), TimeProvider.System, updates: new VelopackUpdates(() => Post(Shutdown)));
+        var appModel = new AppModel(new AppServices(
+            new AppServices.CoreServices(settings, tokens, api, store, queue, engine, new RemoteImageFetcher(), TimeProvider.System),
+            new AppServices.InputServices(listener, folder, context, hotkey, new SnipLauncher()),
+            new AppServices.BackgroundServices(realtime, new VelopackUpdates(() => Post(Shutdown)))), Post);
         listener.Listen(hidden);
         SystemEvents.PowerModeChanged += (_, args) =>
         {

@@ -75,8 +75,7 @@ public sealed class AppHarness : IDisposable
         h.Engine.HudRequested += m => { lock (h.Hud) h.Hud.Add(m); };
         // Backoff waits forever (until cancelled), so a test sees one connection at a time.
         var realtime = transport is null ? null : new RealtimeClient(h.Api, transport, h.Time, (_, ct) => Task.Delay(Timeout.Infinite, ct));
-        h.Model = new AppModel(h.Settings, h.Tokens, h.Api, h.Store, h.Queue, h.Engine, h.Clipboard, h.Folder, context ?? new FixedContext(null), realtime: realtime,
-            hotkey: hotkey, snips: snips, time: h.Time, updates: updates);
+        h.Model = new AppModel(TestServices.Build(h, context: context, realtime: realtime, hotkey: hotkey, snips: snips, updates: updates), a => a());
         return h;
     }
 
@@ -394,6 +393,18 @@ public class AppModelRealtimeTests
         h.Model.SignOut();
         await transport.Closed.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await Eventually(() => !h.Model.Live);
+        await h.Model.StopAsync();
+    }
+
+    [Fact]
+    public async Task NoRealtimeLeavesLiveOff()
+    {
+        // A model built without a realtime client (Background.Realtime is null) never reports live updates.
+        using var h = await AppHarness.CreateAsync(Api(), token: null, transport: null);
+        h.Model.Start();
+        Assert.True(await h.Model.SignInAsync("a@b.c", "pw", "PC"));
+        await Task.Delay(100);
+        Assert.False(h.Model.Live);
         await h.Model.StopAsync();
     }
 
