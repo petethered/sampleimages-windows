@@ -10,7 +10,7 @@ internal static class TestServices
 {
     /// <summary>
     /// The services an <see cref="AppHarness"/> model is built from: its store, queue, engine and fakes,
-    /// with today's defaults in one place. Named arguments override each optional piece.
+    /// with the usual defaults in one place. Named arguments override each optional piece.
     /// </summary>
     public static AppServices Build(AppHarness h, IContextReader? context = null, RealtimeClient? realtime = null,
         IGlobalHotkey? hotkey = null, ISnipLauncher? snips = null, IUpdateSource? updates = null) =>

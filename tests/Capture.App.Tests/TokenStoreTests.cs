@@ -24,6 +24,6 @@ public sealed class TokenStoreTests : IDisposable
     public void DeletingNothingIsQuiet() => store.Delete();
 
     [Fact]
-    public void UsesTheBundleIdAsTargetByDefault() =>
+    public void UsesThePackageIdAsTargetByDefault() =>
         Assert.Equal("com.meezer.capturesampleimages", new CredentialTokenStore().Target);
 }

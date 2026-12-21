@@ -59,7 +59,7 @@ windows/
                                # clipboard-filter decisions. Builds and tests on any OS.
     Engine/                    # CaptureEngine, the façade, over DropBatcher, LinkCopier and RemoteSync
                                # (they share its state and its one lock through IEngineContext)
-  src/Capture.Shared/          # library: what both exes run (data folder, log file, share inbox, pipe
+  src/Capture.Shared/          # library (namespace stays Capture.App.Platform): what both exes run (data folder, log file, share inbox, pipe
                                # handoff, breakaway start). No manifest, so no package identity.
   src/Capture.Share/           # the Share target exe (carries the package identity; see Releasing)
   src/Capture.App/             # net10.0-windows10.0.19041.0, WPF exe: tray, flyout, settings, HUD,
@@ -69,7 +69,8 @@ windows/
                                # AccountSession, RealtimeRunner and SnipCoordinator (via IAppModelState)
   tests/Capture.Core.Tests/    # xUnit v3, ports of mac/Tests/CaptureCoreTests (see PORTING.md)
   tests/Capture.App.Tests/     # net10.0-windows: the OS adapters behind their interfaces
-  tests/Capture.TestSupport/   # library: fakes (one per file), fixtures, TempFolder, EngineHarness
+  tests/Capture.TestSupport/   # library: what both test projects share: fakes (one per file), fixtures,
+                               # TempFolder, EngineHarness. Fakes only one project uses are in its own Fakes/.
   bin/                         # setup, check, sign, release (+ their libs and tests), live-cleanup
   packaging/                   # the share package's manifest and assets
   ci/windows.yml               # the public repo's CI; the private repo runs .github/workflows/windows.yml (keep them in step)

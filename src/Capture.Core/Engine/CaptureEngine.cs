@@ -197,9 +197,6 @@ public sealed class CaptureEngine : IEngineContext
     public Task IngestDroppedAsync(IReadOnlyList<DroppedImage> images, int skipped, int failedDownloads, FrontApp? frontmost) =>
         drops.IngestDroppedAsync(images, failedDownloads, frontmost);
 
-    /// <summary>Batches whose 60 s are up stop waiting: their links stay in the flyout.</summary>
-    internal void ExpireDropBatches() => drops.ExpireDropBatches();
-
     // --- Realtime: captures made elsewhere (RemoteSync, BEHAVIOR.md §13) ---------------------
 
     /// <summary>Acts on a change notice from the account's channel.</summary>

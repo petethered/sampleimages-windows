@@ -5,7 +5,7 @@ namespace Capture.Core.Tests;
 
 public static class Fixtures
 {
-    /// <summary>2026-12-14, the harnesses' fake-clock day; records default to just after it.</summary>
+    /// <summary>The harnesses' fake-clock instant (Unix 1_797_000_000, 2026-12-11 UTC); records default to just after it.</summary>
     const long Epoch = 1_797_000_000_000;
     static long made;
 

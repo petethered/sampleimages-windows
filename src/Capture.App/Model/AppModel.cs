@@ -21,8 +21,6 @@ public enum TrayState { Idle, Uploading, Warning, Paused }
 /// </summary>
 public sealed partial class AppModel : ObservableObject, IAppModelState
 {
-    public const string TokenSaveFailed = AccountSession.TokenSaveFailed;
-
     readonly AppSettings settings;
     readonly ITokenStore tokens;
     readonly LocalStore store;
@@ -247,8 +245,6 @@ public sealed partial class AppModel : ObservableObject, IAppModelState
     }
 
     // --- Shortcut (SnipCoordinator, BEHAVIOR.md §2.3) -------------------------------------------
-
-    public static string TakenNotice(KeyCombo combo) => SnipCoordinator.TakenNotice(combo);
 
     /// <summary>Sets the shortcut (null turns it off). Returns an error and keeps the old one when another app holds it.</summary>
     public string? SetHotkey(KeyCombo? combo) => snipper.SetHotkey(combo);

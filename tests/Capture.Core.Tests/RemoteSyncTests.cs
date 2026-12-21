@@ -247,8 +247,9 @@ public sealed class RemoteSyncTests : IAsyncLifetime
     {
         var c = Remote("TTTTTTTTTTTTTTTT", OtherImage(41));
         await h.Engine.ApplyAsync(Created(c.PublicId));
-        // WaitForRemoteWorkAsync returns only once every job has left the list: a job that's never removed times out.
-        await h.Engine.WaitForRemoteWorkAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        // Polled, not awaited: a job left in the list would make WaitForRemoteWorkAsync spin rather than fail.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (h.Engine.PendingRemoteWork > 0 && clock.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(10);
         Assert.Equal(0, h.Engine.PendingRemoteWork);
         Assert.Single(Records);
     }

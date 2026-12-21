@@ -21,7 +21,7 @@ internal interface IEngineContext
     TimeProvider Time { get; }
     bool SignedIn { get; }
 
-    /// <summary>The engine's one lock: every helper's state that it guards today stays under it.</summary>
+    /// <summary>The engine's one lock: it guards the helpers' shared state as well as the engine's.</summary>
     Lock Gate { get; }
 
     /// <summary>Pixel hashes being ingested right now. Read only under <see cref="Gate"/>.</summary>
