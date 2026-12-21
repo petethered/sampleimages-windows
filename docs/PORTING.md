@@ -2,7 +2,7 @@
 
 About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` almost line for line, with its Swift tests as the spec. The rest touches the OS and gets rewritten in `Capture.App`, behind an interface defined in Core.
 
-**Rule:** each Swift test file has a C# test class with the same name and the same test names (in PascalCase), so drift between the clients shows up in a diff. If a test doesn't apply on Windows, keep the name with `[Fact(Skip = "mac only: <why>")]`.
+**Rule:** each Swift test file has a C# test class, and a test that ports a Mac test keeps its name (in PascalCase), so drift between the clients shows up in a diff. A test named for a Mac API is renamed for what it checks on Windows (`KeychainRoundTrip` → `CredentialManagerRoundTrip`). A test that doesn't apply on Windows is left out, not kept as a skipped stub (since the structural refactors of 2026-12-21).
 
 ## Pure logic → `Capture.Core` (port with tests)
 

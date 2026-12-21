@@ -65,9 +65,6 @@ public sealed class FolderWatcherTests : IDisposable
     }
 
     [Fact]
-    public void EmitsByXattr() => Assert.Skip("mac only: the screen-capture xattr");
-
-    [Fact]
     public async Task IgnoresOtherFiles()
     {
         Watch();
@@ -177,11 +174,6 @@ public sealed class FolderWatcherTests : IDisposable
 
 public class ScreenshotSettingsTests
 {
-    [Fact] public void ClipboardTargetDoesNotWatch() => Assert.Skip("mac only: macOS screenshot settings");
-    [Fact] public void AllSaveShortcutsOffDoesNotWatch() => Assert.Skip("mac only: macOS screenshot settings");
-    [Fact] public void DefaultLocationIsDesktop() => Assert.Skip("mac only: macOS screenshot settings");
-    [Fact] public void AbsoluteLocationKept() => Assert.Skip("mac only: macOS screenshot settings");
-
     [Fact]
     public void CurrentReadsThisMac()
     {

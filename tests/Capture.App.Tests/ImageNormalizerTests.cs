@@ -102,12 +102,6 @@ public class ImageNormalizerTests
         Assert.Contains("502", (await new WindowsOcr().AnalyzeAsync(n.Data, CancellationToken.None)).Ocr);
     }
 
-    [Fact(Skip = "mac only: Windows has no screenshot marker; screenshots are known by their source")]
-    public void MacOSScreenshotMarkerDetected() { }
-
-    [Fact(Skip = "mac only: Windows has no screenshot marker; screenshots are known by their source")]
-    public void MarkerSurvivesTIFFConversion() { }
-
     [Fact]
     public void ToPngReencodesJpeg()
     {

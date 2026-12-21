@@ -342,9 +342,6 @@ public class DropIngestTests
     }
 
     [Fact]
-    public void ScreenshotExifMakesKindScreenshot() => Assert.Skip("mac only: Windows has no screenshot marker; screenshots are known by their source");
-
-    [Fact]
     public async Task DropDeadlinePassingWhileUploadingSaysLinksReady()
     {
         using var h = await EngineHarness.CreateAsync();

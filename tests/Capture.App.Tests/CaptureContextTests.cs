@@ -40,9 +40,6 @@ public class CaptureContextTests
         Assert.Equal(0x42, app.Window);
     }
 
-    [Fact] public void SafariScript() => Assert.Skip("mac only: AppleScript");
-    [Fact] public void ChromeScript() => Assert.Skip("mac only: AppleScript");
-
     [Fact]
     public void UnknownBrowserNil()
     {
@@ -145,9 +142,6 @@ public class CaptureContextTests
 
     [Fact]
     public void UiaReadsNothingFromAWindowlessHandle() => Assert.Null(new UiaAddressBar().Read(0));
-
-    [Fact] public void OsascriptRunnerReturnsOutput() => Assert.Skip("mac only: osascript");
-    [Fact] public void OsascriptRunnerKillsAtTimeout() => Assert.Skip("mac only: osascript");
 
     static ContextReader Reader(IAddressBar bar, TimeSpan? timeout = null) =>
         new(bar, () => true, timeout ?? TimeSpan.FromSeconds(2));
