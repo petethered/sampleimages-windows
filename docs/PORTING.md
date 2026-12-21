@@ -18,15 +18,15 @@ About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` a
 | `Clipboard/AIPasteFormatter.swift` | `Clipboard/AiPasteFormatter.cs`: **byte-identical output** | `AIPasteFormatterTests` |
 | `Realtime/SSEParser.swift` | `Realtime/SseParser.cs` | `SSEParserTests` |
 | `Realtime/RealtimeEvent.swift` | `Realtime/RealtimeEvent.cs` | `RealtimeEventTests` (in `SseParserTests.cs`, as on the Mac) |
-| `Realtime/DownloadGate.swift` | a `SemaphoreSlim(2)` in `CaptureEngine.cs` | `RemoteSyncTests.AtMostTwoDownloadsAtOnce` |
+| `Realtime/DownloadGate.swift` | a `SemaphoreSlim(2)` in `Engine/RemoteSync.cs` | `RemoteSyncTests.AtMostTwoDownloadsAtOnce` |
 | `Realtime/RealtimeClient.swift` (reconnect rules, `URLSessionSSETransport`) | `Realtime/RealtimeClient.cs`, with the transport behind `ISseTransport`; `Realtime/HttpSseTransport.cs` (90 s idle timeout) | `RealtimeClientTests`, `HttpSseTransportTests` |
 | `Inputs/PasteboardFilter.swift` (decision logic) | `Inputs/ClipboardFilter.cs`, which takes a neutral `ClipboardSnapshot` (formats present, owner process, markers) | `PasteboardFilterTests` |
 | `Inputs/RemoteImageFetcher.swift` (rules) | `Inputs/RemoteImageFetcher.cs`: the same `IsPublicIp` ranges and vectors as the Mac and the API | `RemoteImageFetcherTests` |
-| `Inputs/DropReader.swift` / `DropLoader.swift` (decisions) | `Inputs/Drops.cs` (`DropReader`, `DropLoader`, `DropEntry`, `DropItem`); the WPF data object is read by `Platform/DropDataReader.cs` | `DropTests.cs` (`DropReaderTests`, `DropLoaderTests`, `DropIngestTests`), `DropDataReaderTests` |
+| `Inputs/DropReader.swift` / `DropLoader.swift` (decisions) | `Inputs/DropReader.cs`, `DropLoader.cs`, `DropEntry.cs`, `DropItem.cs`, `DroppedImage.cs`; the WPF data object is read by `Platform/DropDataReader.cs` | `DropTests.cs` (`DropReaderTests`, `DropLoaderTests`, `DropIngestTests`), `DropDataReaderTests` |
 | `Hotkey/KeyCombo.swift` | `Hotkey/KeyCombo.cs` (modifiers + virtual key; display text "Ctrl+Shift+4") | `KeyComboTests` |
 | `Settings/AppSettings.swift` | `Settings/AppSettings.cs` (JSON file instead of UserDefaults; same keys and defaults) | `AppSettingsTests` |
-| `CaptureEngine.swift` | `CaptureEngine.cs`: the orchestration, against interfaces | `CaptureEngineTests`, `RemoteSyncTests` |
-| (tests) `Fakes.swift`, `Fixtures.swift` | `tests/Capture.Core.Tests/Fakes.cs`, `Fixtures.cs` | — |
+| `CaptureEngine.swift` | `Engine/CaptureEngine.cs`: the orchestration, against interfaces, over `DropBatcher`, `LinkCopier` and `RemoteSync` | `CaptureEngineTests`, `RemoteSyncTests` |
+| (tests) `Fakes.swift`, `Fixtures.swift` | `tests/Capture.TestSupport/` (`Fakes/`, one fake per file; `Fixtures.cs`, `TempFolder.cs`, `EngineHarness.cs`) | — |
 
 ## OS-bound → `Capture.App` (rewrite behind a Core interface)
 
@@ -44,7 +44,7 @@ About 40% of the Mac's `CaptureCore` is plain logic. Port it to `Capture.Core` a
 | `Capture/HUD.swift` | `UI/Hud.xaml`: `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, fades out | — | |
 | `Capture/MenuView.swift`, `LatestCard.swift`, `CaptureRow.swift`, `Components.swift` | `UI/Flyout.xaml` + view models | — | DESIGN.md |
 | `Capture/SettingsView.swift`, `ShortcutRecorder.swift` | `UI/SettingsWindow.xaml` | — | DESIGN.md |
-| `Capture/AppModel.swift` | `AppModel.cs` (CommunityToolkit.Mvvm) | — | |
+| `Capture/AppModel.swift` | `Model/AppModel.cs` (CommunityToolkit.Mvvm), built from `AppServices`, over `AccountSession`, `RealtimeRunner` and `SnipCoordinator` | — | |
 | `Capture/StatusItemDropTarget.swift` | Flyout `AllowDrop` + `DataObject` reading (Phase 6) | — | The tray icon can't take drops |
 | Launch at login (`SMAppService` in `AppModel`) | `Platform/LoginItem.cs`: HKCU `Run`, read `StartupApproved\Run` back | `ILoginItem` | |
 | `os.Logger` with `.private` | `Log.cs` in Core: `Log.Info("upload done {Id}", id)`; values are redacted unless wrapped in `Log.Public(x)` | — | `check.ps1` greps for Token, OcrText, WindowTitle and Url passed to `Log.*` |
