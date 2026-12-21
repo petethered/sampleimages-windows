@@ -1,5 +1,6 @@
 using Capture.Core.Api;
 using Capture.Core.Inputs;
+using Capture.Core.Realtime;
 using Capture.Core.Store;
 
 namespace Capture.Core.Tests;
@@ -212,6 +213,25 @@ public class DropIngestTests
         Assert.Equal(string.Join("\n", expected), h.Writer.Text);
         Assert.Equal(before + 1, h.Writer.Writes);
         Assert.Equal("✓ 3 links copied", h.LastHud);
+    }
+
+    [Fact]
+    public async Task BatchCopiesWhileRemoteSyncRuns()
+    {
+        // The drop batch, the copy and the realtime work share the engine's records: a capture from
+        // elsewhere arriving mid-batch neither joins the batch nor stops its links being copied.
+        using var h = await EngineHarness.CreateAsync(new FakeApi([.. new[] { "A", "B" }.Select(x => FakeApi.OkUpload(Samples.Remote($"id{x}AAAAAAAAAAAA")))]));
+        await h.Engine.IngestDroppedAsync([Image(1, "1.png"), Image(2, "2.png")], 0, 0, null);
+        var elsewhere = Samples.Remote("ELSEWHEREAAAAAAA");
+        h.Api.ById[elsewhere.PublicId] = elsewhere;
+        h.Api.Downloads[elsewhere.PrivateUrl] = FixtureImages.Image("elsewhere");
+        await h.Engine.ApplyAsync(new RealtimeEvent(RealtimeEventKind.Created, elsewhere.PublicId));
+        await h.UploadAsync();
+        await h.Engine.WaitForRemoteWorkAsync();
+        var expected = new[] { "1.png", "2.png" }.Select(n => Url(h, n)).OfType<string>().ToList();
+        Assert.Equal(2, expected.Distinct().Count());
+        Assert.Equal(string.Join("\n", expected), h.Writer.Text);
+        Assert.Equal(3, h.Engine.Records.Count);
     }
 
     [Fact]
