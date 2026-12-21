@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Capture.App\Capture.App.csproj" />
     <ProjectReference Include="..\..\src\Capture.Core\Capture.Core.csproj" />
+    <ProjectReference Include="..\..\src\Capture.Shared\Capture.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

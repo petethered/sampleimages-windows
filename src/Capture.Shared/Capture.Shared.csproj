@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The files both exes compile: the data folder, the log, the share inbox, the pipe handoff and the breakaway
+    start. Capture.App and Capture.Share both reference it, so both sides agree on the inbox, the pipe and the
+    log. A library: no manifest, so it never carries the share package's identity (only Capture.Share.exe does;
+    API-CHANGES.md item 4). The namespaces stay Capture.App.Platform.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Capture.App</RootNamespace>
+    <AssemblyName>Capture.Shared</AssemblyName>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <!-- BreakawayProcess uses [LibraryImport]. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Capture.Core\Capture.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Capture.App.Tests" />
+  </ItemGroup>
+</Project>

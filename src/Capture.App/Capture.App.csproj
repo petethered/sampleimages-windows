@@ -17,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Capture.Core\Capture.Core.csproj" />
+    <ProjectReference Include="..\Capture.Shared\Capture.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Capture.App.Tests" />

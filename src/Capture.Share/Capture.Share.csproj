@@ -18,16 +18,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Capture.Core\Capture.Core.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- The same files the app compiles, so both sides agree on the inbox, the pipe and the log. -->
-    <Compile Include="..\Capture.App\Platform\DataFolder.cs" Link="Shared\DataFolder.cs" />
-    <Compile Include="..\Capture.App\Platform\FileLogSink.cs" Link="Shared\FileLogSink.cs" />
-    <Compile Include="..\Capture.App\Platform\ISharedData.cs" Link="Shared\ISharedData.cs" />
-    <Compile Include="..\Capture.App\Platform\ShareHandoff.cs" Link="Shared\ShareHandoff.cs" />
-    <Compile Include="..\Capture.App\Platform\ShareInbox.cs" Link="Shared\ShareInbox.cs" />
-    <Compile Include="..\Capture.App\Platform\ShareReceiver.cs" Link="Shared\ShareReceiver.cs" />
-    <Compile Include="..\Capture.App\Platform\ShareFlow.cs" Link="Shared\ShareFlow.cs" />
-    <Compile Include="..\Capture.App\Platform\BreakawayProcess.cs" Link="Shared\BreakawayProcess.cs" />
+    <!-- The same code the app runs, so both sides agree on the inbox, the pipe and the log. -->
+    <ProjectReference Include="..\Capture.Shared\Capture.Shared.csproj" />
   </ItemGroup>
 </Project>
