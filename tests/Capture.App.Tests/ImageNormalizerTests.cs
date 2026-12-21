@@ -4,7 +4,7 @@ using Capture.App.Platform;
 
 namespace Capture.App.Tests;
 
-public class ImageNormalizerTests
+public class WicImageNormalizerTests
 {
     readonly WicImageNormalizer normalizer = new();
 
@@ -34,7 +34,7 @@ public class ImageNormalizerTests
     [InlineData("tiff")]
     [InlineData("bmp")]
     [InlineData("gif")]
-    public void TiffBecomesPNG(string format)
+    public void TiffBecomesPng(string format)
     {
         var n = normalizer.Normalize(ImageFixtures.Encode(ImageFixtures.Blocks(), format))!;
         Assert.Equal("image/png", n.Mime);
@@ -73,7 +73,7 @@ public class ImageNormalizerTests
     }
 
     [Fact]
-    public void GarbageThrows()
+    public void NotAnImageGivesNull()
     {
         Assert.Null(normalizer.Normalize("hello"u8.ToArray()));
         Assert.Null(normalizer.Normalize([]));

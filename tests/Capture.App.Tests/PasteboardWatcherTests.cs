@@ -4,7 +4,7 @@ using Capture.Core.Settings;
 
 namespace Capture.App.Tests;
 
-public sealed class PasteboardWatcherTests
+public sealed class ClipboardListenerTests
 {
     readonly FakeClipboard clipboard = new();
     readonly List<CopiedImage> seen = [];
@@ -86,7 +86,7 @@ public sealed class PasteboardWatcherTests
     }
 
     [Fact]
-    public async Task ReadsImageFileURL()
+    public async Task ReadsCopiedImageFile()
     {
         var dir = Directory.CreateTempSubdirectory("capture-copied-").FullName;
         try

@@ -9,7 +9,7 @@ public sealed class TokenStoreTests : IDisposable
     public void Dispose() => store.Delete();
 
     [Fact]
-    public void KeychainRoundTrip()
+    public void CredentialManagerRoundTrip()
     {
         Assert.Null(store.Read());
         store.Save("token-1");
@@ -24,6 +24,6 @@ public sealed class TokenStoreTests : IDisposable
     public void DeletingNothingIsQuiet() => store.Delete();
 
     [Fact]
-    public void UsesTheMacsTargetByDefault() =>
+    public void UsesTheBundleIdAsTargetByDefault() =>
         Assert.Equal("com.meezer.capturesampleimages", new CredentialTokenStore().Target);
 }

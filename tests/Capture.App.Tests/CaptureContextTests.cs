@@ -41,7 +41,7 @@ public class CaptureContextTests
     }
 
     [Fact]
-    public void UnknownBrowserNil()
+    public void UnknownAppIsNotABrowser()
     {
         Assert.False(BrowserAddress.IsBrowser("notepad"));
         foreach (var name in new[] { "msedge", "chrome", "Firefox", "brave", "vivaldi", "opera", "arc" })

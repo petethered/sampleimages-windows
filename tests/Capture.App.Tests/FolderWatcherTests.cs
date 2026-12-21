@@ -79,7 +79,7 @@ public sealed class FolderWatcherTests : IDisposable
     }
 
     [Fact]
-    public async Task IgnoresFilesOlderThanSince()
+    public async Task IgnoresFilesFromBeforeWatching()
     {
         var old = Path.Combine(dir, "Screenshot (1).png");
         File.WriteAllText(old, "old");
@@ -175,7 +175,7 @@ public sealed class FolderWatcherTests : IDisposable
 public class ScreenshotSettingsTests
 {
     [Fact]
-    public void CurrentReadsThisMac()
+    public void CurrentReadsThisPc()
     {
         // The Windows version: the known Screenshots folder resolves to a path (it may not exist yet).
         var path = ScreenshotFolder.LocateScreenshots();
