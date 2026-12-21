@@ -189,12 +189,16 @@ public sealed class RemoteSyncTests : IAsyncLifetime
     [Fact]
     public async Task DeleteDuringDownloadDoesNotBringItBack()
     {
-        h.Api.DownloadDelay = TimeSpan.FromMilliseconds(80);
+        // The download is held open until the delete has landed.
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Api.DuringDownload = () => { started.TrySetResult(); return release.Task; };
         var c = Remote("QQQQQQQQQQQQQQQQ", OtherImage(40));
         await h.Engine.ApplyAsync(Created(c.PublicId));
-        await Task.Delay(20);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await h.Engine.ApplyAsync(new RealtimeEvent(RealtimeEventKind.Deleted, c.PublicId));
-        await h.Engine.WaitForRemoteWorkAsync();
+        release.SetResult();
+        await h.Engine.WaitForRemoteWorkAsync().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Empty(Records);
     }
 
@@ -243,7 +247,8 @@ public sealed class RemoteSyncTests : IAsyncLifetime
     {
         var c = Remote("TTTTTTTTTTTTTTTT", OtherImage(41));
         await h.Engine.ApplyAsync(Created(c.PublicId));
-        for (var i = 0; i < 100 && h.Engine.PendingRemoteWork > 0; i++) await Task.Delay(10);
+        // WaitForRemoteWorkAsync returns only once every job has left the list: a job that's never removed times out.
+        await h.Engine.WaitForRemoteWorkAsync().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(0, h.Engine.PendingRemoteWork);
         Assert.Single(Records);
     }

@@ -146,7 +146,7 @@ public sealed class UploadQueueTests : IDisposable
         var api = new FakeApi(FakeApi.FailUpload(ApiErrorKind.Network), FakeApi.OkUpload());
         // A wait that only a kick can end; it says when it has started, so the kick lands inside it.
         var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var q = new UploadQueue(store, api, TimeProvider.System, (d, ct) => { waiting.TrySetResult(); return Task.Delay(Timeout.Infinite, ct); });
+        var q = new UploadQueue(store, api, new FakeTimeProvider(), (d, ct) => { waiting.TrySetResult(); return Task.Delay(Timeout.Infinite, ct); });
         var drained = q.DrainAsync(NoChange);
         await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10));
         q.Kick();
@@ -164,7 +164,7 @@ public sealed class UploadQueueTests : IDisposable
         var kicked = false;
         // A new capture arrives while the first attempt is still in flight, before any backoff starts.
         api.DuringUpload = () => { if (!kicked) { kicked = true; q!.Kick(); } return Task.CompletedTask; };
-        q = new UploadQueue(store, api, TimeProvider.System, (d, ct) => Task.Delay(Timeout.Infinite, ct));
+        q = new UploadQueue(store, api, new FakeTimeProvider(), (d, ct) => Task.Delay(Timeout.Infinite, ct));
         await q.DrainAsync(NoChange).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(CaptureStatus.Uploaded, store.Records[0].Status);
     }
@@ -251,7 +251,7 @@ public sealed class UploadQueueTests : IDisposable
     {
         var store = await LocalStore.OpenAsync(root);
         await store.AddAsync(Fixtures.Record(), "a"u8.ToArray(), []);
-        var q = new UploadQueue(store, new FakeApi(), TimeProvider.System);
+        var q = new UploadQueue(store, new FakeApi(), new FakeTimeProvider());
         using var cts = new CancellationTokenSource();
         var uploaded = new TaskCompletionSource();
         var run = q.RunAsync(r => { if (r.Status == CaptureStatus.Uploaded) uploaded.TrySetResult(); return Task.CompletedTask; }, cts.Token);
@@ -270,7 +270,7 @@ public sealed class UploadQueueTests : IDisposable
         var clock = Stopwatch.StartNew();
         while (!condition())
         {
-            if (clock.Elapsed > TimeSpan.FromSeconds(5)) Assert.Fail("timed out waiting");
+            if (clock.Elapsed > TimeSpan.FromSeconds(10)) Assert.Fail("timed out waiting");
             await Task.Delay(10);
         }
     }

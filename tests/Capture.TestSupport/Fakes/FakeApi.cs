@@ -88,6 +88,8 @@ public sealed class FakeApi : ICaptureApi
     /// <summary>Image bytes by private link; a missing link is a 404.</summary>
     public Dictionary<string, byte[]> Downloads { get; } = [];
     public TimeSpan DownloadDelay { get; set; }
+    /// <summary>Awaited inside each download, before it answers: a test holds a download open with it.</summary>
+    public Func<Task>? DuringDownload { get; set; }
     int activeDownloads, peakDownloads;
     readonly List<string> downloaded = [];
     public int PeakDownloads => Volatile.Read(ref peakDownloads);
@@ -112,6 +114,7 @@ public sealed class FakeApi : ICaptureApi
         try
         {
             if (DownloadDelay > TimeSpan.Zero) await Task.Delay(DownloadDelay, ct);
+            if (DuringDownload is { } during) await during();
             lock (gate)
             {
                 downloaded.Add(url);
