@@ -34,7 +34,7 @@ function Get-SetupName([string]$Version, [string]$Arch) { "${script:ProductName}
 #>
 function Get-MissingShareFiles([string]$PublishDir, [string]$Manifest) {
     $executable = ([xml](Get-Content $Manifest -Raw)).Package.Applications.Application.Executable
-    @('Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json', $executable) | Where-Object { $_ } | Select-Object -Unique |
+    @('Capture.Share.exe', 'Capture.Share.dll', 'Capture.Shared.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json', $executable) | Where-Object { $_ } | Select-Object -Unique |
         Where-Object { -not (Test-Path (Join-Path $PublishDir $_)) }
 }
 

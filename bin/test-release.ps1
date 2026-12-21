@@ -53,11 +53,11 @@ function Set-Executable([string]$Exe) {
 Set-Executable 'Capture.Share.exe'
 Assert-That 'a publish folder without the share target stops the release' {
     $missing = @(Get-MissingShareFiles -PublishDir $pub -Manifest $manifest)
-    $need = 'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json'
+    $need = 'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Shared.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json'
     @($need | Where-Object { $missing -notcontains $_ }).Count -eq 0
 }
 Assert-That 'a complete publish folder passes' {
-    'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json' | ForEach-Object { Set-Content (Join-Path $pub $_) 'x' }
+    'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Shared.dll', 'Capture.Share.deps.json', 'Capture.Share.runtimeconfig.json' | ForEach-Object { Set-Content (Join-Path $pub $_) 'x' }
     @(Get-MissingShareFiles -PublishDir $pub -Manifest $manifest).Count -eq 0
 }
 Assert-That 'the manifest''s Executable must be in the publish folder' {

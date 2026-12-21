@@ -125,7 +125,7 @@ foreach ($arch in $archs) {
     Copy-Item (Join-Path $stage 'Assets') (Join-Path $publish 'Assets') -Recurse -Force
     Write-Ok "Capture.Share.msix ($arch)"
 
-    $ours = 'Capture.exe', 'Capture.dll', 'Capture.Core.dll', 'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.msix' | ForEach-Object { Join-Path $publish $_ }
+    $ours = 'Capture.exe', 'Capture.dll', 'Capture.Core.dll', 'Capture.Shared.dll', 'Capture.Share.exe', 'Capture.Share.dll', 'Capture.Share.msix' | ForEach-Object { Join-Path $publish $_ }
     if ($DryRun) { Write-Warn "not signing $arch (dry run)" }
     else {
         Write-Step "signing our files ($arch)"

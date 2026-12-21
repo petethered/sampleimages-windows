@@ -150,7 +150,7 @@ What it does:
 2. **For x64 and ARM64:**
    - `dotnet publish`, self-contained (.NET bundled, as Pete chose on 2026-12-15);
    - pack the share package (`packaging\share`) with `makeappx`;
-   - publish `Capture.Share` (the share target) and `Capture.App` into one folder; sign `Capture.exe`, `Capture.dll`, `Capture.Core.dll`, `Capture.Share.exe`, `Capture.Share.dll` and `Capture.Share.msix` with `sign.ps1`;
+   - publish `Capture.Share` (the share target) and `Capture.App` into one folder; sign `Capture.exe`, `Capture.dll`, `Capture.Core.dll`, `Capture.Shared.dll`, `Capture.Share.exe`, `Capture.Share.dll` and `Capture.Share.msix` with `sign.ps1`;
    - `vpk pack`: packId `com.meezer.capturesampleimages`, channel `win-<arch>`, a Start menu shortcut only, no portable zip, `--signParams` with the same signtool arguments, so `Setup.exe`, `Update.exe` and Velopack's DLLs are signed too.
 3. **Verifies** each of our files and both installers: `signtool verify /pa`, plus the signer must be MEEZER LLC (`Get-Signer` in `lib.ps1`).
 4. **Writes** `latest-windows.json` into `windows\release\<version>\` (git-ignored).
