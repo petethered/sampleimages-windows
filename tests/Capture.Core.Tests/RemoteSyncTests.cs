@@ -290,7 +290,7 @@ public sealed class RemoteSyncTests : IAsyncLifetime
     public async Task DeleteJustAfterTheChecksStillRemoves()
     {
         // capture.deleted lands while the record is being written: it must not come back.
-        var c = Remote("XXXXXXXXXXXXXXXX", OtherImage(43));
+        var c = Remote("DeletedMidSave01", OtherImage(43));
         h.Engine.BeforeRemoteSave = () => h.Engine.ApplyAsync(new RealtimeEvent(RealtimeEventKind.Deleted, c.PublicId));
         await ApplyAndWait(Created(c.PublicId));
         Assert.Empty(Records);
