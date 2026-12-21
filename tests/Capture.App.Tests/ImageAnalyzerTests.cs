@@ -39,14 +39,28 @@ public class ImageAnalyzerTests
     [Fact]
     public async Task BlankImageGivesEmptyText()
     {
+        await RequireWorkingOcrAsync();
         byte[] png = [];
         Sta.Run(() => png = ImageFixtures.Encode(ImageFixtures.Blocks(), "png"));
         Assert.Equal("", (await ocr.AnalyzeAsync(png, CancellationToken.None)).Ocr);
     }
 
     [Fact]
-    public async Task NotAnImageGivesEmptyText() =>
+    public async Task NotAnImageGivesEmptyText()
+    {
+        await RequireWorkingOcrAsync();
         Assert.Equal(ImageAnalysis.Empty, await ocr.AnalyzeAsync("not an image"u8.ToArray(), CancellationToken.None));
+    }
+
+    /// <summary>
+    /// For the tests that expect no text: the same analyzer reads a line of text first, so their empty result
+    /// is about the image, not an engine that reads nothing.
+    /// </summary>
+    async Task RequireWorkingOcrAsync()
+    {
+        RequireOcr();
+        Assert.Contains("502", (await ocr.AnalyzeAsync(Text("Error 502 Bad Gateway"), CancellationToken.None)).Ocr);
+    }
 
     [Fact]
     public async Task ReadsTextBelowTheFirstTile()

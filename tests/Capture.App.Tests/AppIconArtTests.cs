@@ -47,6 +47,17 @@ public class AppIconArtTests
         using var icon = new Icon(Ico, 32, 32);
         using var bitmap = icon.ToBitmap();
         Assert.True(IsAccent(bitmap.GetPixel(16, 5)), "the committed icon is the orange art");
+        // And it is today's art, not an older drawing: every solid pixel matches a fresh render.
+        using var art = Decode(AppIconArt.RenderPng(32));
+        var differ = 0;
+        for (var y = 0; y < 32; y++)
+            for (var x = 0; x < 32; x++)
+            {
+                Color a = art.GetPixel(x, y), b = bitmap.GetPixel(x, y);
+                if (a.A < 200 || b.A < 200) continue;
+                if (Math.Abs(a.R - b.R) > 24 || Math.Abs(a.G - b.G) > 24 || Math.Abs(a.B - b.B) > 24) differ++;
+            }
+        Assert.True(differ <= 10, $"{differ} pixels of the committed 32 px icon differ from the art (CAPTURE_WRITE_ICON=1 regenerates it)");
     });
 
     [Fact]

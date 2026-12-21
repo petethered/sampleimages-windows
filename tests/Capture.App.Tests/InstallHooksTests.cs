@@ -48,16 +48,27 @@ public class InstallHooksTests
     [Fact]
     public async Task UninstallRemovesLoginItemAndSharePackageOnly()
     {
+        // The app's own data folder, pointed at a scratch folder (no other test reads CAPTURE_DATA_DIR).
         var data = Directory.CreateTempSubdirectory("capture-data-");
-        File.WriteAllText(Path.Combine(data.FullName, "records.json"), "[]");
-        var share = new FakeShare();
-        var login = new FakeLoginItem();
-        login.SetEnabled(true);
-        await new InstallHooks(share, login, TimeSpan.Zero).BeforeUninstallAsync();
-        Assert.False(login.IsEnabled);
-        Assert.Equal(["remove"], share.Calls);
-        Assert.True(File.Exists(Path.Combine(data.FullName, "records.json")), "the data folder is left alone");
-        data.Delete(recursive: true);
+        var before = Environment.GetEnvironmentVariable("CAPTURE_DATA_DIR");
+        Environment.SetEnvironmentVariable("CAPTURE_DATA_DIR", data.FullName);
+        try
+        {
+            Assert.Equal(data.FullName, Capture.App.Platform.DataFolder.Root());
+            File.WriteAllText(Path.Combine(data.FullName, "records.json"), "[]");
+            var share = new FakeShare();
+            var login = new FakeLoginItem();
+            login.SetEnabled(true);
+            await new InstallHooks(share, login, TimeSpan.Zero).BeforeUninstallAsync();
+            Assert.False(login.IsEnabled);
+            Assert.Equal(["remove"], share.Calls);
+            Assert.True(File.Exists(Path.Combine(data.FullName, "records.json")), "the data folder is left alone");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CAPTURE_DATA_DIR", before);
+            try { data.Delete(recursive: true); } catch (IOException) { }
+        }
     }
 
     [Fact]

@@ -52,9 +52,12 @@ public partial class HudTests
         var hud = new Hud();
         hud.Show("✓ Image copied");
         Sta.Pump();
-        var area = SystemParameters.WorkArea;
-        // On the monitor under the mouse: 12 px below the top of some work area, and centred on it.
-        Assert.True(hud.Top >= area.Top - 1 || hud.Top >= 0);
+        // On the monitor under the mouse, in physical pixels: the window 4 px below the top of its work area (the
+        // Border's 8 px margin makes the visible HUD 12), and centred on it.
+        Assert.True(Capture.App.Platform.Monitors.WorkAreaUnderCursor(out var work, out var scale));
+        Assert.True(GetWindowRect(new WindowInteropHelper(hud).Handle, out var window));
+        Assert.Equal(work.Top + (int)Math.Round(4 * scale), window.Top);
+        Assert.InRange((window.Left + window.Right) / 2, (work.Left + work.Right) / 2 - 2, (work.Left + work.Right) / 2 + 2);
         Assert.True(hud.ActualWidth > 50);
         hud.Close();
     });
@@ -64,4 +67,11 @@ public partial class HudTests
 
     [LibraryImport("user32.dll")]
     private static partial nint GetActiveWindow();
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect { public int Left, Top, Right, Bottom; }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowRect(nint hwnd, out WindowRect rect);
 }
