@@ -1,7 +1,4 @@
-using Capture.App;
 using Capture.Core;
-using Capture.Core.Api;
-using Capture.Core.Auth;
 using Capture.Core.Inputs;
 using Capture.Core.Realtime;
 using Capture.Core.Settings;

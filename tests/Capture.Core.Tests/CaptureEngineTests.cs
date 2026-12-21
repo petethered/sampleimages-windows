@@ -2,7 +2,6 @@ using Capture.Core.Api;
 using Capture.Core.Inputs;
 using Capture.Core.Settings;
 using Capture.Core.Store;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Capture.Core.Tests;
 

@@ -65,9 +65,3 @@ public sealed class FakeClipboard : IClipboardAccess
     public byte[]? Get(string format) { lock (gate) return formats.GetValueOrDefault(format); }
 }
 
-public sealed class FixedContext(FrontApp? app) : IContextReader
-{
-    public FrontApp? Frontmost() => app;
-    public Task<CaptureContext> ReadAsync(FrontApp? a, CancellationToken ct) =>
-        Task.FromResult(new CaptureContext(a?.DisplayName, a?.WindowTitle, null));
-}

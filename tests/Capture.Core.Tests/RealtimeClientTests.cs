@@ -6,42 +6,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Capture.Core.Tests;
 
-/// <summary>One scripted SSE connection step: a line to deliver, a clock move, or a dropped line.</summary>
-public abstract record SseStep
-{
-    public sealed record Line(string Text) : SseStep;
-    public sealed record Advance(double Seconds) : SseStep;
-    public sealed record Fail : SseStep;
-}
-
-/// <summary>Hands out scripted connections in order and records the URLs asked for.</summary>
-public sealed class ScriptedTransport(List<List<SseStep>> connections, FakeTimeProvider clock) : ISseTransport
-{
-    public List<string> Urls { get; } = [];
-
-    public Task<IAsyncEnumerable<string>> OpenAsync(Uri url, CancellationToken ct)
-    {
-        Urls.Add(url.OriginalString);
-        var steps = connections.Count > 0 ? connections[0] : [];
-        if (connections.Count > 0) connections.RemoveAt(0);
-        return Task.FromResult(Lines(steps));
-    }
-
-    async IAsyncEnumerable<string> Lines(List<SseStep> steps)
-    {
-        await Task.Yield();
-        foreach (var step in steps)
-        {
-            switch (step)
-            {
-                case SseStep.Line line: yield return line.Text; break;
-                case SseStep.Advance a: clock.Advance(TimeSpan.FromSeconds(a.Seconds)); break;
-                case SseStep.Fail: throw new HttpRequestException("connection lost");
-            }
-        }
-    }
-}
-
 public class RealtimeClientTests
 {
     readonly FakeTimeProvider clock = new(DateTimeOffset.FromUnixTimeSeconds(1_797_000_000));

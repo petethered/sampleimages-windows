@@ -1,45 +1,12 @@
-using Capture.App;
 using Capture.Core;
 using Capture.Core.Api;
-using Capture.Core.Auth;
 using Capture.Core.Inputs;
 using Capture.Core.Realtime;
 using Capture.Core.Settings;
 using Capture.Core.Store;
 using Capture.Core.Tests;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Capture.App.Tests;
-
-public sealed class MemoryTokenStore(string? token = null) : ITokenStore
-{
-    public string? Token { get; private set; } = token;
-    public bool FailSaves { get; set; }
-    public string? Read() => Token;
-    public void Save(string token)
-    {
-        if (FailSaves) throw new System.ComponentModel.Win32Exception(5);
-        Token = token;
-    }
-    public void Delete() => Token = null;
-}
-
-public sealed class FakeClipboardSource : IClipboardSource
-{
-    public event Action<CopiedImage>? ImageCopied;
-    public bool Paused { get; set; }
-    public void Copy(CopiedImage image) { if (!Paused) ImageCopied?.Invoke(image); }
-}
-
-public sealed class FakeFolder : IScreenshotFolder
-{
-    public event Action<string>? FileAppeared;
-    public string? Path => @"C:\Users\test\Pictures\Screenshots";
-    public bool Watching { get; private set; }
-    public FolderWatchMode? Mode { get; private set; }
-    public void Apply(FolderWatchMode mode) { Mode = mode; Watching = mode != FolderWatchMode.Off; }
-    public void Appear(string path) => FileAppeared?.Invoke(path);
-}
 
 public class AppModelTests
 {
@@ -270,27 +237,6 @@ public class AppModelTests
 
 }
 
-/// <summary>Opens a stream that sends one keepalive, then stays open until cancelled.</summary>
-public sealed class HangingTransport : ISseTransport
-{
-    int opens;
-    public int Opens => Volatile.Read(ref opens);
-    public TaskCompletionSource Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    public Task<IAsyncEnumerable<string>> OpenAsync(Uri url, CancellationToken ct)
-    {
-        Interlocked.Increment(ref opens);
-        return Task.FromResult(Lines(ct));
-    }
-
-    async IAsyncEnumerable<string> Lines([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        yield return ":keepalive";
-        try { await Task.Delay(Timeout.Infinite, ct); }
-        finally { Closed.TrySetResult(); }
-    }
-}
-
 public class AppModelRealtimeTests
 {
     static FakeApi Api() => new() { Token = () => new RealtimeToken("t", 0, 3_600_000, "capture:abc", "main.realtime.ably.net") };
@@ -387,30 +333,6 @@ public class AppModelRealtimeTests
         Assert.Null(h.Tokens.Token);
         await h.Model.StopAsync();
     }
-}
-
-public sealed class FakeHotkey : Capture.Core.Hotkey.IGlobalHotkey
-{
-    public event Action? Pressed;
-    /// <summary>Combos another app holds.</summary>
-    public HashSet<Capture.Core.Hotkey.KeyCombo> Taken { get; } = [];
-    public Capture.Core.Hotkey.KeyCombo? Current { get; private set; }
-    public bool Register(Capture.Core.Hotkey.KeyCombo combo)
-    {
-        Current = null;
-        if (Taken.Contains(combo)) return false;
-        Current = combo;
-        return true;
-    }
-    public void Unregister() => Current = null;
-    public void Press() => Pressed?.Invoke();
-}
-
-public sealed class FakeSnipLauncher : Capture.App.Platform.ISnipLauncher
-{
-    public bool Opens { get; set; } = true;
-    public int Launches { get; private set; }
-    public bool Launch() { Launches++; return Opens; }
 }
 
 public class AppModelHotkeyTests

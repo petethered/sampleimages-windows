@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Capture.Core.Tests;
 
 /// <summary>

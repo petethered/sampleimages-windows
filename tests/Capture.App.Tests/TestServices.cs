@@ -2,7 +2,6 @@ using Capture.App.Platform;
 using Capture.Core.Hotkey;
 using Capture.Core.Inputs;
 using Capture.Core.Realtime;
-using Capture.Core.Tests;
 using Capture.Core.Updates;
 
 namespace Capture.App.Tests;
