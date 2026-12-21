@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Capture.Core\Capture.Core.csproj" />
+    <ProjectReference Include="..\Capture.TestSupport\Capture.TestSupport.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

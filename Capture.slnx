@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Capture.Core.Tests/Capture.Core.Tests.csproj" />
     <Project Path="tests/Capture.App.Tests/Capture.App.Tests.csproj" />
+    <Project Path="tests/Capture.TestSupport/Capture.TestSupport.csproj" />
   </Folder>
 </Solution>

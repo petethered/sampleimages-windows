@@ -15,17 +15,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Capture.App\Capture.App.csproj" />
     <ProjectReference Include="..\..\src\Capture.Core\Capture.Core.csproj" />
+    <ProjectReference Include="..\Capture.TestSupport\Capture.TestSupport.csproj" />
     <ProjectReference Include="..\..\src\Capture.Shared\Capture.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- The Core test fakes (FakeApi, FakeNormalizer, fixtures), shared rather than copied. -->
-    <Compile Include="..\Capture.Core.Tests\Fakes.cs" Link="Shared\Fakes.cs" />
-    <Compile Include="..\Capture.Core.Tests\Fixtures.cs" Link="Shared\Fixtures.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\src\Capture.App\Assets\AppIcon.ico" Link="AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />

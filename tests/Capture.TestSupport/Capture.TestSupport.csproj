@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The test fakes and fixtures both test projects use (FakeApi, FakeNormalizer, Samples, Fixtures…), so neither
+    compiles the other's files. A plain class library, not a test project. The namespace stays Capture.Core.Tests.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Capture.Core.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Capture.Core\Capture.Core.csproj" />
+  </ItemGroup>
+</Project>
