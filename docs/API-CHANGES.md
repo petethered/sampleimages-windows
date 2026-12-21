@@ -172,6 +172,6 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 **Hand-off:** the GitHub release `windows-v1.0.4` (11 files, 34 signatures verified as MEEZER LLC, built from 2fda92e; the extra 4 are `Capture.Shared.dll`). **Mac session: please run `web/bin/publish-windows.sh 1.0.4`.**
 
-**Not yet done on the PC:** the hand checks of a running 1.0.4 (tray, flyout, the four Settings tabs, Ctrl+Shift+4 opening Snipping Tool, and a real share from Explorer reaching the app). Pete's installed 1.0.3 was running under his own account, so the agent couldn't install over it or sign in with the test account. The automated suite (601 passed, 3 opt-in skips) and CI on x64 and arm64 pass.
+**Checked on the PC (2026-12-21):** Pete installed 1.0.4 over 1.0.3 from the local installer and checked the running app by hand: it looks good. The automated suite (601 passed, 3 opt-in skips) and CI on x64 and arm64 pass.
 
 **Status (2026-12-21): handed off.**
