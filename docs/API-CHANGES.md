@@ -165,3 +165,13 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 **Hand-off:** as before, the GitHub release `windows-v1.0.3` (11 files, 30 signatures verified as MEEZER LLC, built from 3024b74); the Mac session runs `web/bin/publish-windows.sh 1.0.3`.
 
 **Status (2026-12-16): live.** `web/bin/publish-windows.sh 1.0.3` published GitHub release `windows-v1.0.3` (built from 3024b74): `https://sampleimages.com/download/latest-windows.json` says 1.0.3; `SampleImages-1.0.3-x64-Setup.exe` (82954752 bytes) and `SampleImages-1.0.3-arm64-Setup.exe` (76239248 bytes) answer 200; the Velopack feed lists 1.0.3 at sampleimages.com/download/windows/ and at capture.sampleimages.com/download/windows/ (for installed 1.0.0 copies), x64 and arm64.
+
+## 7. Structural refactors (release 1.0.4)
+
+**Why:** the plan `docs/plans/2026-12-21-structural-refactors-windows.md` (design `docs/specs/2026-12-21-structural-refactors-design.md`) restructured the Windows app before it goes public: `Capture.Shared` for the code both exes run, `CaptureEngine` over `DropBatcher`, `LinkCopier` and `RemoteSync`, `AppModel` built from `AppServices` over `AccountSession`, `RealtimeRunner` and `SnipCoordinator`, and `Capture.TestSupport` for the tests. No change in behaviour, UI, API calls or stored data; no API or web change. The packages gain one file, `Capture.Shared.dll`, signed like the others.
+
+**Hand-off:** the GitHub release `windows-v1.0.4` (11 files, 34 signatures verified as MEEZER LLC, built from 2fda92e; the extra 4 are `Capture.Shared.dll`). **Mac session: please run `web/bin/publish-windows.sh 1.0.4`.**
+
+**Not yet done on the PC:** the hand checks of a running 1.0.4 (tray, flyout, the four Settings tabs, Ctrl+Shift+4 opening Snipping Tool, and a real share from Explorer reaching the app). Pete's installed 1.0.3 was running under his own account, so the agent couldn't install over it or sign in with the test account. The automated suite (601 passed, 3 opt-in skips) and CI on x64 and arm64 pass.
+
+**Status (2026-12-21): handed off.**
