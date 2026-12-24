@@ -66,6 +66,23 @@ Assert-That 'the manifest''s Executable must be in the publish folder' {
 }
 Remove-Item $pub -Recurse -Force
 
+$stage = Join-Path ([IO.Path]::GetTempPath()) "capture-stage-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory (Join-Path $stage 'Assets') | Out-Null
+Copy-Item (Join-Path $PSScriptRoot '..\packaging\share\AppxManifest.xml') $stage
+Assert-That 'a share stage without resources.pri or its logos stops the release' {
+    $missing = @(Get-MissingPackageFiles -Stage $stage)
+    $missing -contains 'resources.pri' -and $missing -contains 'Assets\Square44x44Logo.png' -and $missing -contains 'Assets\StoreLogo.png'
+}
+Assert-That 'a share stage needs the flyout''s target-size logos' {
+    @(Get-MissingPackageFiles -Stage $stage) -contains 'Assets\Square44x44Logo.targetsize-16_altform-unplated.png'
+}
+Assert-That 'a complete share stage passes' {
+    Copy-Item (Join-Path $PSScriptRoot '..\packaging\share\Assets\*') (Join-Path $stage 'Assets')
+    Set-Content (Join-Path $stage 'resources.pri') 'x'
+    @(Get-MissingPackageFiles -Stage $stage).Count -eq 0
+}
+Remove-Item $stage -Recurse -Force
+
 $signed = @(
     @{ File = 'a.exe'; ExitCode = 0; Signer = 'MEEZER LLC' },
     @{ File = 'b.dll'; ExitCode = 0; Signer = 'MEEZER LLC' }

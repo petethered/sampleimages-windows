@@ -70,10 +70,28 @@ public class AppIconArtTests
         Assert.True(IsAccent(bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 6)), "Capture.exe shows the orange icon");
     }
 
+    /// <summary>
+    /// Every logo the share package carries. The plain names are what the manifest names, and resources.pri counts
+    /// them as the scale-100 candidates; the scale- and targetsize-qualified ones are what the shell asks it for.
+    /// The Win11 share flyout draws the small logo at a target size, and without those it showed no icon (1.0.5).
+    /// </summary>
+    public static TheoryData<string, int> ShareLogos()
+    {
+        var logos = new TheoryData<string, int> { { "Square44x44Logo.png", 44 }, { "Square150x150Logo.png", 150 }, { "StoreLogo.png", 50 } };
+        foreach (var (scale, px) in new[] { (125, 55), (150, 66), (200, 88), (400, 176) })
+            logos.Add($"Square44x44Logo.scale-{scale}.png", px);
+        foreach (var target in new[] { 16, 24, 32, 48, 256 })
+        {
+            logos.Add($"Square44x44Logo.targetsize-{target}.png", target);
+            logos.Add($"Square44x44Logo.targetsize-{target}_altform-unplated.png", target);
+        }
+        logos.Add("Square150x150Logo.scale-200.png", 300);
+        logos.Add("StoreLogo.scale-200.png", 100);
+        return logos;
+    }
+
     [Theory]
-    [InlineData("Square44x44Logo.png", 44)]
-    [InlineData("Square150x150Logo.png", 150)]
-    [InlineData("StoreLogo.png", 50)]
+    [MemberData(nameof(ShareLogos))]
     public void SharePackageLogosAreTheArt(string name, int size) => Sta.Run(() =>
     {
         var path = TestPaths.Repo("packaging", "share", "Assets", name);

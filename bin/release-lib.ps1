@@ -38,6 +38,20 @@ function Get-MissingShareFiles([string]$PublishDir, [string]$Manifest) {
         Where-Object { -not (Test-Path (Join-Path $PublishDir $_)) }
 }
 
+<#
+  What the staged share package needs before makeappx and isn't there: resources.pri, the logos the manifest names, and the
+  small logo at each target size, plated and unplated. The Win11 share flyout finds those only through resources.pri, and
+  without them it showed the app's Id ("Capture") with no icon.
+#>
+function Get-MissingPackageFiles([string]$Stage) {
+    $package = ([xml](Get-Content (Join-Path $Stage 'AppxManifest.xml') -Raw)).Package
+    $visual = $package.Applications.Application.VisualElements
+    $small = [IO.Path]::ChangeExtension($visual.Square44x44Logo, $null).TrimEnd('.')
+    $sized = 16, 24, 32, 48, 256 | ForEach-Object { "$small.targetsize-$_.png", "$small.targetsize-${_}_altform-unplated.png" }
+    @('resources.pri', $package.Properties.Logo, $visual.Square150x150Logo, $visual.Square44x44Logo) + $sized |
+        Where-Object { -not (Test-Path (Join-Path $Stage $_)) }
+}
+
 <# latest-windows.json, which the web download page reads: version, publishedAt, and x64/arm64 { url, size }. #>
 function New-LatestJson([string]$Version, [long]$PublishedAt, [hashtable]$Assets) {
     [ordered]@{

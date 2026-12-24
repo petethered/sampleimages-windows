@@ -153,13 +153,13 @@ windows\bin\release.ps1 -DryRun                            # unsigned packaging 
 
 What it does:
 1. **Checks:**
-   - the tools (Windows SDK `makeappx`/`signtool`, `vpk` from `windows\dotnet-tools.json`, the Artifact Signing dlib);
+   - the tools (Windows SDK `makeappx`/`makepri`/`signtool`, `vpk` from `windows\dotnet-tools.json`, the Artifact Signing dlib);
    - `az account show` and `gh auth status`;
    - a clean, pushed `main`;
    - `VERSION` above the live `https://sampleimages.com/download/latest-windows.json`. A missing file needs `-FirstRelease`; an unreadable one stops the release.
 2. **For x64 and ARM64:**
    - `dotnet publish`, self-contained (.NET bundled, as Pete chose on 2026-12-15);
-   - pack the share package (`packaging\share`) with `makeappx`;
+   - index the share package's logos (`packaging\share`, rendered by `AppIconArtTests` with `CAPTURE_WRITE_ICON=1`) into `resources.pri` with `makepri`, then pack it with `makeappx`. The share flyout needs the target-size logos, and it finds them only through `resources.pri`;
    - publish `Capture.Share` (the share target) and `Capture.App` into one folder; sign `Capture.exe`, `Capture.dll`, `Capture.Core.dll`, `Capture.Shared.dll`, `Capture.Share.exe`, `Capture.Share.dll` and `Capture.Share.msix` with `sign.ps1`;
    - `vpk pack`: packId `com.meezer.capturesampleimages`, channel `win-<arch>`, a Start menu shortcut only, no portable zip, `--signParams` with the same signtool arguments, so `Setup.exe`, `Update.exe` and Velopack's DLLs are signed too.
 3. **Verifies** each of our files and both installers: `signtool verify /pa`, plus the signer must be MEEZER LLC (`Get-Signer` in `lib.ps1`).

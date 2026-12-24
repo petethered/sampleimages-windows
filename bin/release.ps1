@@ -45,6 +45,8 @@ $sdkBin = Get-ChildItem $kits -Directory -ErrorAction SilentlyContinue | Sort-Ob
 if (-not $sdkBin) { Stop-Release "no makeappx.exe under $kits (install the Windows SDK, see SIGNING.md)" }
 $makeappx = Join-Path $sdkBin 'makeappx.exe'
 $signtool = Join-Path $sdkBin 'signtool.exe'
+$makepri = Join-Path $sdkBin 'makepri.exe'
+if (-not (Test-Path $makepri)) { Stop-Release "no makepri.exe in $sdkBin (it comes with the Windows SDK)" }
 Write-Ok "Windows SDK: $sdkBin"
 Push-Location $win
 dotnet tool restore *> $null
@@ -118,6 +120,13 @@ foreach ($arch in $archs) {
     (Get-Content $manifest -Raw).Replace('__VERSION__', "$version.0") | Set-Content $manifest -NoNewline
     $missing = @(Get-MissingShareFiles -PublishDir $publish -Manifest $manifest)
     if ($missing.Count -gt 0) { Stop-Release "the publish folder has no $($missing -join ', '): the share target couldn't start ($arch)" }
+    # resources.pri indexes the scale- and targetsize-qualified logos, which the share flyout asks for.
+    $priConfig = Join-Path $work 'priconfig.xml'
+    & $makepri createconfig /cf $priConfig /dq en-US /pv 10.0.0 /o *> (Join-Path $work "$arch-makepri.log")
+    if ($LASTEXITCODE -eq 0) { & $makepri new /pr $stage /cf $priConfig /mn $manifest /of (Join-Path $stage 'resources.pri') /o *>> (Join-Path $work "$arch-makepri.log") }
+    if ($LASTEXITCODE -ne 0) { Stop-Release "makepri failed, see windows\artifacts\release\$arch-makepri.log" }
+    $missing = @(Get-MissingPackageFiles -Stage $stage)
+    if ($missing.Count -gt 0) { Stop-Release "the share package has no $($missing -join ', ') ($arch; CAPTURE_WRITE_ICON=1 on AppIconArtTests renders the logos)" }
     $msix = Join-Path $publish 'Capture.Share.msix'
     & $makeappx pack /d $stage /p $msix /nv /o *> (Join-Path $work "$arch-makeappx.log")
     if ($LASTEXITCODE -ne 0) { Stop-Release "makeappx failed, see windows\artifacts\release\$arch-makeappx.log" }
