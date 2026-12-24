@@ -96,6 +96,7 @@ dotnet run --project windows\src\Capture.App   # run the app
 
 ## Rules
 
+- **This folder is published** as the public repo sampleimages-windows at each release (root CLAUDE.md, "Public repos"). Every commit must pass `bin/public-scan.sh . --tree-only windows` from the repo root: no account addresses, hostnames, keys, home paths or private names. Private values go in `credentials/`.
 These carry over from the rest of the repo, and they are not optional.
 
 - **Test only with the test account** in `credentials\capture-test-account.txt` (its address and password), which Pete copies to you by hand (see SETUP.md). **Never use a personal account.** Delete the test captures you create, and sign the test device out when you're done. Don't touch captures you didn't create.
