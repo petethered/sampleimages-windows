@@ -182,4 +182,8 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 PCs that installed 1.0.0 may also show the old name "Capture" there until Explorer restarts (a sign-out does it); that's Windows' cache, not the package.
 
-**Status (2026-12-23): release in progress.**
+**Hand-off:** the GitHub release `windows-v1.0.5` (11 files, 34 signatures verified as MEEZER LLC, built from 9cf610b). **Mac session: please run `web/bin/publish-windows.sh 1.0.5`** (instead of 1.0.4, if that isn't out yet).
+
+**Checked on the PC (2026-12-23):** a signed test share package with the same logos and `resources.pri`, registered on this PC, put the icon in the flyout for Pete after an Explorer restart. The suite (617 passed, 3 opt-in skips) and CI on x64 and arm64 pass.
+
+**Status (2026-12-23): handed off.**
