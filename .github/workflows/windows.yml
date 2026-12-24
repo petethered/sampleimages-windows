@@ -1,6 +1,5 @@
-# The public repo's CI: copied to .github/workflows/windows.yml by bin/publish-public-repos.sh, where
-# the repo root is this windows/ folder. Keep it in step with the private repo's own
-# .github/workflows/windows.yml, which runs the same checks from the monorepo root.
+# CI for the Windows app: builds and tests it on x64 and arm64 with bin/check.ps1. (Exported from a
+# private repo, which runs the same checks; keep the two in step there.)
 name: windows
 
 on:

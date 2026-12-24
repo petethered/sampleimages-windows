@@ -24,9 +24,9 @@ I built SampleImages with [Claude Code](https://claude.com/claude-code) agents d
 - [docs/API.md](docs/API.md) and [docs/DESIGN.md](docs/DESIGN.md): the API as a desktop client uses it, and the look.
 - [docs/plans/](docs/plans/): the phase-by-phase plans, each task with the tests that prove it.
 - [docs/API-CHANGES.md](docs/API-CHANGES.md): how the Windows agent asked the Mac session for server changes, and how each was marked live.
-- [CLAUDE.md](CLAUDE.md): what the agent reads before touching the code.
+- [CLAUDE.md](CLAUDE.md): what the agent reads before touching the code. It's written for the private repo this one is exported from, so `windows/` there means this repo's root, and `credentials\` is a private folder that isn't here.
 
-Every change starts with a test that fails, and the work ends with one review by independent agents that only report, never edit ([.claude/agents/](.claude/agents/)). Each finding is checked against the code before one fix pass. For an example, see the commits "Windows: tests for review findings (expected to fail)" and "Windows: fixes from the full review": eleven tests failed on CI first, including the one that showed why an older test was flaky, and then passed.
+Every change starts with a test that fails, and the work ends with one review by independent agents that only report, never edit ([.claude/agents/](.claude/agents/)). Each finding is checked against the code before one fix pass. For an example, see the commits [Windows: tests for review findings (expected to fail)](https://github.com/petethered/sampleimages-windows/commit/3b82042) and [Windows: fixes from the full review](https://github.com/petethered/sampleimages-windows/commit/108fce6): eleven tests failed on CI first, including the one that showed why an older test was flaky, and then passed.
 
 The history is the real one, with private details (accounts, server names) replaced.
 
