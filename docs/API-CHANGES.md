@@ -175,3 +175,11 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 **Checked on the PC (2026-12-21):** Pete installed 1.0.4 over 1.0.3 from the local installer and checked the running app by hand: it looks good. The automated suite (601 passed, 3 opt-in skips) and CI on x64 and arm64 pass.
 
 **Status (2026-12-21): handed off.**
+
+## 8. Share flyout icon (release 1.0.5)
+
+**Why:** the Win11 right-click Share flyout showed SampleImages with a blank icon (the full Share window was fine). The flyout asks for the small logo at target sizes, which the share package didn't carry, and finds qualified logos only through `resources.pri`. 1.0.5 adds those logos and a `resources.pri` to the share package (and beside `Capture.Share.exe`); no app code, API or web change. 1.0.5 supersedes 1.0.4, so publishing 1.0.5 alone is enough.
+
+PCs that installed 1.0.0 may also show the old name "Capture" there until Explorer restarts (a sign-out does it); that's Windows' cache, not the package.
+
+**Status (2026-12-23): release in progress.**
