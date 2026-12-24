@@ -174,7 +174,7 @@ Installed copies check `https://capture.sampleimages.com/download/windows/` once
 
 **Checked on the PC (2026-12-21):** Pete installed 1.0.4 over 1.0.3 from the local installer and checked the running app by hand: it looks good. The automated suite (601 passed, 3 opt-in skips) and CI on x64 and arm64 pass.
 
-**Status (2026-12-21): handed off.**
+**Status (2026-12-23): not published.** 1.0.5 (item 8) replaced it before it went out, so `windows-v1.0.4` was never put on sampleimages.com; installed copies go from 1.0.3 straight to 1.0.5, which carries these changes.
 
 ## 8. Share flyout icon (release 1.0.5)
 
@@ -186,4 +186,4 @@ PCs that installed 1.0.0 may also show the old name "Capture" there until Explor
 
 **Checked on the PC (2026-12-23):** a signed test share package with the same logos and `resources.pri`, registered on this PC, put the icon in the flyout for Pete after an Explorer restart. The suite (617 passed, 3 opt-in skips) and CI on x64 and arm64 pass.
 
-**Status (2026-12-23): handed off.**
+**Status (2026-12-23): live.** `web/bin/publish-windows.sh 1.0.5` published GitHub release `windows-v1.0.5` (built from 9cf610b), replacing 1.0.3: `https://sampleimages.com/download/latest-windows.json` says 1.0.5; `SampleImages-1.0.5-x64-Setup.exe` (83096520 bytes) and `SampleImages-1.0.5-arm64-Setup.exe` (76381056 bytes) answer 200; the Velopack feed lists 1.0.5 at sampleimages.com/download/windows/ and at capture.sampleimages.com/download/windows/ (for installed 1.0.0 copies), x64 and arm64.
